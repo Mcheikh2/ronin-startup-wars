@@ -195,34 +195,46 @@ class ShareBars extends Control:
 
 	func _draw() -> void:
 		var f := Fonts.caps()
-		var rows := T.SEG_COUNT
-		var label_w := 110.0
-		var bar_h := minf(34.0, (size.y - 40.0) / rows - 12.0)
-		for s in rows:
-			var y := 6.0 + s * (bar_h + 16.0)
-			draw_string(f, Vector2(0, y + bar_h * 0.5 + 5), str(T.SEG_NAMES[s]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, label_w, 12, P.INK)
-			var total := maxf(1.0, sim.tam[s])
-			var x := label_w
-			var w := size.x - label_w
-			var mine := sim.customers[s] / total * w
-			draw_rect(Rect2(x, y, w, bar_h), P.BONE_DARK)
-			draw_rect(Rect2(x, y, mine, bar_h), P.ORANGE)
-			x += mine
-			for k in sim.rivals.count():
-				var rw := sim.rivals.customers[k * T.SEG_COUNT + s] / total * w
-				draw_rect(Rect2(x, y, rw, bar_h), P.RIVAL[k % P.RIVAL.size()])
-				x += rw
-			draw_rect(Rect2(label_w, y, w, bar_h), P.INK, false, 2.0)
-			draw_string(Fonts.num(), Vector2(label_w + 8, y + bar_h * 0.5 + 6), Fmt.pct(sim.customers[s] / total, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, P.INK)
-		# Legend
-		var ly := size.y - 16.0
-		var lx := label_w
+		# Legend first, wrapped into as many rows as the width needs, along the bottom.
 		var entries := [["YOU", P.ORANGE]]
 		for k in sim.rivals.count():
 			entries.append([sim.rivals.names[k].to_upper(), P.RIVAL[k % P.RIVAL.size()]])
 		entries.append(["NOT BUYING YET", P.BONE_DARK])
+		var spots: Array[Vector2] = []
+		var lx := 0.0
+		var row := 0
 		for e: Array in entries:
-			draw_rect(Rect2(lx, ly - 10, 12, 12), e[1])
-			draw_rect(Rect2(lx, ly - 10, 12, 12), P.INK, false, 1.0)
-			draw_string(f, Vector2(lx + 18, ly), str(e[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, P.INK)
-			lx += 30.0 + f.get_string_size(str(e[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			var ew := 30.0 + f.get_string_size(str(e[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+			if lx > 0.0 and lx + ew > size.x:
+				lx = 0.0
+				row += 1
+			spots.append(Vector2(lx, row))
+			lx += ew
+		var legend_h := (row + 1) * 18.0
+		for i in entries.size():
+			var e: Array = entries[i]
+			var ly := size.y - legend_h + spots[i].y * 18.0 + 12.0
+			draw_rect(Rect2(spots[i].x, ly - 10, 12, 12), e[1])
+			draw_rect(Rect2(spots[i].x, ly - 10, 12, 12), P.INK, false, 1.0)
+			draw_string(f, Vector2(spots[i].x + 18, ly), str(e[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, P.INK)
+		# One bar per segment: name, your share as a number, then the whole market as a bar.
+		var rows := T.SEG_COUNT
+		var label_w := 100.0
+		var pct_w := 64.0
+		var bar_h := clampf((size.y - legend_h - 16.0) / rows - 14.0, 14.0, 34.0)
+		for s in rows:
+			var y := 4.0 + s * (bar_h + 14.0)
+			draw_string(f, Vector2(0, y + bar_h * 0.5 + 5), str(T.SEG_NAMES[s]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, label_w, 12, P.INK)
+			var total := maxf(1.0, sim.tam[s])
+			draw_string(Fonts.num(), Vector2(label_w, y + bar_h * 0.5 + 7), Fmt.pct(sim.customers[s] / total, 1), HORIZONTAL_ALIGNMENT_RIGHT, pct_w - 10.0, 17, P.ORANGE_DARK)
+			var x := label_w + pct_w
+			var w := size.x - x
+			var mine := sim.customers[s] / total * w
+			draw_rect(Rect2(x, y, w, bar_h), P.BONE_DARK)
+			draw_rect(Rect2(x, y, mine, bar_h), P.ORANGE)
+			var rx := x + mine
+			for k in sim.rivals.count():
+				var rw := sim.rivals.customers[k * T.SEG_COUNT + s] / total * w
+				draw_rect(Rect2(rx, y, rw, bar_h), P.RIVAL[k % P.RIVAL.size()])
+				rx += rw
+			draw_rect(Rect2(x, y, w, bar_h), P.INK, false, 2.0)

@@ -253,6 +253,30 @@ func test_salary_expectations_hurt_morale_when_unpaid() -> void:
 	t.check(sim.staff.salary[1] > before, "the raise lands")
 
 
+## People leave: a small base rate, more when paid below what the market offers them. The founder never does.
+func test_people_leave_more_often_when_underpaid() -> void:
+	var left := [0, 0]
+	var founder_gone := 0
+	for k in 2:
+		for game_seed in range(1, 41):
+			var sim := _sim(game_seed)
+			sim.hire(0)
+			sim.staff.salary[1] = sim.staff.expect[1] * (0.6 if k == 0 else 1.0)
+			for w in 52:
+				sim.cash = 1.0e6
+				sim.tick()
+				if sim.has_pending_card():
+					sim.resolve_card(0)
+				if sim.staff.count() < 2:
+					break
+			left[k] += sim.departures
+			if sim.staff.count() == 0 or not sim.staff.is_founder(0):
+				founder_gone += 1
+	t.check(int(left[0]) >= int(left[1]) + 5, "underpaid people leave more often (%d of 40 underpaid hires left in a year, %d of 40 fairly paid)" % [left[0], left[1]])
+	t.check(int(left[1]) < 10, "fairly paid people mostly stay (%d of 40 left)" % left[1])
+	t.eq(founder_gone, 0, "the founder never quits")
+
+
 func test_term_sheet_adds_cash_and_dilutes() -> void:
 	var sim := _sim()
 	var cash := sim.cash

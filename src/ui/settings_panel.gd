@@ -37,7 +37,7 @@ func _ready() -> void:
 			res_index = k
 	resolution_option = _option(box, "WINDOW SIZE", res_labels, res_index, func(i: int) -> void: s.resolution = Settings.RESOLUTIONS[i])
 	var scale_labels := []
-	var scale_index := 1
+	var scale_index := Settings.UI_SCALES.size() - 1
 	for k in Settings.UI_SCALES.size():
 		scale_labels.append("%d%%" % int(Settings.UI_SCALES[k] * 100.0))
 		if absf(float(Settings.UI_SCALES[k]) - float(s.ui_scale)) < 0.01:

@@ -268,15 +268,18 @@ func _person_row(i: int) -> Control:
 	var s := sim.staff
 	var founder := s.is_founder(i)
 	var card := UI.panel("SoftPanel")
-	var h := UI.hbox(12)
+	var h := UI.hbox(10)
 	card.add_child(h)
-	h.add_child(_portrait_rect(s.looks[i], s.roles[i], s.traits[i], founder, 56))
+	h.add_child(_portrait_rect(s.looks[i], s.roles[i], s.traits[i], founder, 52))
 	var info := UI.vbox(2)
-	info.custom_minimum_size.x = 170
+	info.custom_minimum_size.x = 186
 	var title := UI.label(s.names[i], Fonts.head(), 18, P.INK)
 	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(title)
-	var tags := UI.hbox(4)
+	var tags := HFlowContainer.new()
+	tags.add_theme_constant_override("h_separation", 4)
+	tags.add_theme_constant_override("v_separation", 4)
 	tags.add_child(UI.tag("FOUNDER" if founder else str(T.ROLE_NAMES[s.roles[i]]).to_upper(), P.INK if founder else _role_color(s.roles[i])))
 	var trait_tag := UI.tag(str(T.TRAIT_NAMES[s.traits[i]]).to_upper(), P.BONE_DEEP, P.INK)
 	trait_tag.tooltip_text = str(T.TRAIT_BLURBS[s.traits[i]])
@@ -300,7 +303,7 @@ func _person_row(i: int) -> Control:
 	bars.add_child(_mini_meter("BURNOUT", s.burnout[i] / 100.0, P.ORANGE))
 	h.add_child(bars)
 	var right := UI.vbox(4)
-	right.custom_minimum_size.x = 150
+	right.custom_minimum_size.x = 136
 	if founder:
 		right.add_child(UI.caps("PAID IN EQUITY", 10, P.INK_SOFT))
 		right.add_child(UI.num(Fmt.pct(sim.ownership, 1), 16))
@@ -319,7 +322,7 @@ func _person_row(i: int) -> Control:
 		row.add_child(off)
 		right.add_child(row)
 		var armed := _armed_fire == s.uids[i] and Time.get_ticks_msec() < _armed_until
-		var fire := UI.game_button("CONFIRM: LET GO" if armed else "LET GO", _on_fire.bind(s.uids[i]), "ChipButton")
+		var fire := UI.game_button("SURE? LET GO" if armed else "LET GO", _on_fire.bind(s.uids[i]), "ChipButton")
 		fire.tooltip_text = "Severance: %d weeks of salary. The team takes it badly." % int(T.SEVERANCE_WEEKS)
 		right.add_child(fire)
 	h.add_child(right)
@@ -343,6 +346,7 @@ func _mini_meter(caption: String, value01: float, color: Color) -> Control:
 	c.custom_minimum_size.x = 58
 	h.add_child(c)
 	var m := UI.meter(value01, color, 8)
+	m.custom_minimum_size.x = 56
 	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(m)
 	return h
@@ -357,8 +361,13 @@ func _candidate_card(c: int) -> Control:
 	var top := UI.hbox(10)
 	top.add_child(_portrait_rect(s.looks[c], s.roles[c], s.traits[c], false, 48))
 	var info := UI.vbox(2)
-	info.add_child(UI.label(s.names[c], Fonts.head(), 17, P.INK))
-	info.add_child(UI.caps("%s  /  %s" % [str(T.ROLE_NAMES[s.roles[c]]).to_upper(), str(T.TRAIT_NAMES[s.traits[c]]).to_upper()], 10, P.INK_SOFT))
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cname := UI.label(s.names[c], Fonts.head(), 17, P.INK)
+	cname.clip_text = true
+	cname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(cname)
+	info.add_child(UI.caps(str(T.ROLE_NAMES[s.roles[c]]), 10, _role_color(s.roles[c])))
+	info.add_child(UI.caps(str(T.TRAIT_NAMES[s.traits[c]]), 10, P.INK_SOFT))
 	top.add_child(info)
 	v.add_child(top)
 	v.add_child(UI.para(str(T.TRAIT_BLURBS[s.traits[c]]), 13, P.INK_SOFT))
@@ -386,16 +395,20 @@ func market(box: VBoxContainer) -> void:
 	_section(box, "CUSTOMERS", "PER SEGMENT, THIS WEEK")
 	var won: PackedFloat64Array = sim.last.get("won", PackedFloat64Array([0.0, 0.0, 0.0]))
 	var lost: PackedFloat64Array = sim.last.get("lost", PackedFloat64Array([0.0, 0.0, 0.0]))
-	var g := UI.grid(6, 12, 6)
-	for head in ["SEGMENT", "CUSTOMERS", "WON / LOST", "CHURN / WK", "PRICE / MO", ""]:
+	var g := UI.grid(5, 14, 6)
+	for head in ["SEGMENT", "CUSTOMERS  WON / LOST", "CHURN / WK", "PRICE / MO", ""]:
 		g.add_child(UI.caps(head, 10, P.INK_SOFT))
 	for s in T.SEG_COUNT:
 		var name_box := UI.hbox(6)
 		name_box.add_child(UI.block(P.SEGMENT[s], 12, 12))
 		name_box.add_child(UI.label(str(T.SEG_NAMES[s]).to_upper(), Fonts.head(), 17, P.INK))
 		g.add_child(name_box)
-		g.add_child(UI.num(Fmt.count(sim.customers[s]), 18))
-		g.add_child(UI.label("+%s / -%s" % [Fmt.count(won[s]), Fmt.count(lost[s])], Fonts.num(), 14, P.INK_SOFT))
+		var count_box := UI.hbox(10)
+		count_box.add_child(UI.num(Fmt.count(sim.customers[s]), 18))
+		var flow := UI.label("+%s / -%s" % [Fmt.count(won[s]), Fmt.count(lost[s])], Fonts.num(), 13, P.INK_SOFT)
+		flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		count_box.add_child(flow)
+		g.add_child(count_box)
 		var churn := sim.churn_rate(s) if sim.launched else 0.0
 		g.add_child(UI.label(Fmt.pct(churn, 1), Fonts.num(), 15, P.ORANGE_DARK if churn > 0.03 else P.INK))
 		var price := sim.base_price[s] * sim.price_mult(s)
@@ -444,10 +457,8 @@ func _campaign_row(id: int) -> Control:
 func _rival_card(k: int) -> Control:
 	var r := sim.rivals
 	var card := UI.panel("SoftPanel")
-	var h := UI.hbox(14)
-	card.add_child(h)
-	var v := UI.vbox(2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UI.vbox(4)
+	card.add_child(v)
 	var top := UI.hbox(8)
 	top.add_child(UI.label(r.names[k].to_upper(), Fonts.head(), 18, P.INK if r.alive[k] == 1 else P.INK_FAINT))
 	top.add_child(UI.tag(STYLE_NAMES[clampi(r.styles[k], 0, 2)], P.ORANGE_DARK if r.styles[k] == T.RIVAL_BLITZ else P.INK))
@@ -457,10 +468,9 @@ func _rival_card(k: int) -> Control:
 		top.add_child(UI.tag("NOT IN THE MARKET YET", P.BONE_DEEP, P.INK))
 	v.add_child(top)
 	v.add_child(UI.para(r.taglines[k], 13, P.INK_SOFT))
-	h.add_child(v)
 	if r.alive[k] == 1:
 		var quality_label := "%d" % int(r.quality[k])
-		_figures(h, [["CUSTOMERS", Fmt.count(r.customers_of(k))], ["FEATURES", "%d" % int(r.features[k])], ["QUALITY", quality_label], ["CASH", Fmt.money(r.cash[k])]], 15)
+		_figures(v, [["CUSTOMERS", Fmt.count(r.customers_of(k))], ["FEATURES", "%d" % int(r.features[k])], ["QUALITY", quality_label], ["CASH", Fmt.money(r.cash[k])]], 15)
 	return card
 
 

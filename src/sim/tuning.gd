@@ -114,6 +114,10 @@ const DEBT_VELOCITY_DRAG := 1.4            # velocity = 1 / (1 + drag * debt rat
 const BUGS_PER_FIX_POINT := 2.5
 const LAUNCH_BUG_RATE := 0.5               # bugs per shipped feature at zero debt
 const BUG_TRICKLE := 0.03                  # bugs found per week per sqrt(load)
+## Weekly chance that a content, fairly paid person leaves anyway (about 4% a year), and the
+## extra chance per unit of underpayment (expected minus paid, over expected; capped at 0.5).
+const QUIT_BASE_WEEKLY := 0.0008
+const QUIT_UNDERPAID_WEEKLY := 0.012
 const MVP_FEATURES := 6.0                  # pending features needed for the first launch
 const PATCH_FEATURES := 3.0                # pending features needed for later launches
 const LAUNCH_COOLDOWN := 4                 # weeks between launches

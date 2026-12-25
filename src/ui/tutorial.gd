@@ -109,7 +109,7 @@ func _content(id: String) -> Array:
 		"goal":
 			return [screen.top_bar, "HOW THIS ENDS", "Win with %s in annual recurring revenue, or sell when your own stake is worth %s, before the end of year five. Lose when the cash runs out. B opens the board deck at any time." % [Fmt.money(T.ARR_TARGET), Fmt.money(T.EXIT_STAKE_TARGET)]]
 		"ready":
-			return [screen.launch_box, "IT IS READY", "Six features are built. Launch (L) and the first customers can find you. Waiting longer makes a bigger launch, but no money comes in meanwhile."]
+			return [screen.launch_box, "IT IS READY", "The %d features of a first version are built. Launch (L) and the first customers can find you. Waiting longer makes a bigger launch, but no money comes in meanwhile." % int(T.MVP_FEATURES)]
 		"launched":
 			return [screen.tab_strip, "FIRST CUSTOMERS", "You are live. Watch churn in MARKET (4) and bugs in PRODUCT (2). The first hire is in TEAM (3); the kitchen table has one free seat."]
 		"runway":

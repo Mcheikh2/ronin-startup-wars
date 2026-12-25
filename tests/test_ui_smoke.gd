@@ -19,6 +19,8 @@ const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const SettingsPanel := preload("res://src/ui/settings_panel.gd")
 const SlotsPanel := preload("res://src/ui/slots_panel.gd")
 const HelpPanel := preload("res://src/ui/help_panel.gd")
+const EndScreen := preload("res://src/ui/end_screen.gd")
+const Settings := preload("res://src/game/settings.gd")
 
 const TEST_DIR := "user://test_ui"
 const TEST_SAVES := "user://test_ui/saves"
@@ -51,6 +53,7 @@ func _close() -> void:
 	# Stopped sounds are released by the audio server a few mix steps later.
 	await t.create_timer(0.25).timeout
 	t.root.content_scale_factor = 1.0
+	t.root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	SaveCodec.save_dir = SaveCodec.DEFAULT_SAVE_DIR
 	_wipe()
 	var orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -122,6 +125,78 @@ func _game() -> GameScreen:
 	return main.game()
 
 
+## The furthest right any visible control of the game screen reached, and where. Content may
+## run below the fold inside the tab's scroll box, but nothing may stick out on the right.
+var _right_edge := 0.0
+var _right_edge_at := ""
+var _tab_overflow := 0.0
+var _tab_overflow_at := ""
+
+
+func _measure(where: String) -> void:
+	var g := _game()
+	if g == null:
+		return
+	var found := [0.0, ""]
+	_max_right(g, found)
+	if float(found[0]) > _right_edge:
+		_right_edge = float(found[0])
+		_right_edge_at = "%s, %s; widths: %s" % [where, found[1], _widths(g.get_child(0), 3)]
+	var inside := [0.0, ""]
+	_max_right(g._tab_body, inside)
+	var over := float(inside[0]) - g._tab_scroll.get_global_rect().end.x
+	if over > _tab_overflow:
+		_tab_overflow = over
+		_tab_overflow_at = "%s, %s" % [where, inside[1]]
+
+
+## Minimum widths of a container's children, a few levels deep, to see who pushes.
+func _widths(node: Node, depth: int) -> String:
+	if not node is Control or depth <= 0:
+		return ""
+	var parts := PackedStringArray()
+	for child in node.get_children():
+		if child is Control and (child as Control).visible:
+			var w := int((child as Control).get_combined_minimum_size().x)
+			var inner := _widths(child, depth - 1)
+			parts.append("%s %d%s" % [(child as Control).get_class().left(6), w, (" [" + inner + "]") if not inner.is_empty() else ""])
+	return ", ".join(parts)
+
+
+## Walks the visible controls; found = [furthest right edge, a description of that control].
+func _max_right(node: Node, found: Array) -> void:
+	if node is Control:
+		var c := node as Control
+		if not c.is_visible_in_tree():
+			return
+		var edge := c.get_global_rect().end.x
+		if edge > float(found[0]) - 0.5 and edge > 1.0:
+			var what := c.get_class()
+			if c is Label:
+				what += " '%s'" % (c as Label).text.left(40)
+			elif c is Button:
+				what += " '%s'" % (c as Button).text.left(40)
+			var parent := c.get_parent()
+			if parent != null:
+				for sibling in parent.get_children():
+					if sibling is Label:
+						what += " next to '%s'" % (sibling as Label).text.left(40)
+						break
+			var g := _game()
+			if g != null:
+				what += " at %s (rect %s, min %s)" % [str(g.get_path_to(c)), str(c.get_global_rect()), str(c.get_combined_minimum_size())]
+			found[0] = edge
+			found[1] = what
+	for child in node.get_children():
+		_max_right(child, found)
+
+
+func _check_fits() -> void:
+	var width := float(ProjectSettings.get_setting("display/window/size/viewport_width"))
+	t.check(_right_edge <= width + 1.0, "the game screen fits the %d px canvas (reached %d px at %s)" % [int(width), int(_right_edge), _right_edge_at])
+	t.check(_tab_overflow <= 0.5, "tab content stays inside its column (%d px too wide at %s)" % [int(_tab_overflow), _tab_overflow_at])
+
+
 ## The top bar must always show the company's real numbers.
 func _check_top_bar(where: String) -> void:
 	var g := _game()
@@ -142,7 +217,13 @@ func test_menu_setup_and_tutorial() -> void:
 	t.eq(main.screen_kind, Main.Screen.SETUP, "NEW COMPANY opens the setup screen")
 	var setup: SetupScreen = main.screen
 	setup.set_choices("Smoke Test Co", 1, T.Trait.MENTOR, 4242, true)
+	var previewed := setup._founder_name.text
+	t.check(not previewed.is_empty(), "the setup screen previews the founder")
+	setup.set_choices("Smoke Test Co", 1, T.Trait.MENTOR, 4243, true)
+	t.check(setup._founder_name.text != previewed, "another seed, another founder")
+	setup.set_choices("Smoke Test Co", 1, T.Trait.MENTOR, 4242, true)
 	await _press(_button(main.screen, "START THE COMPANY"))
+	t.eq(main.sim.staff.names[0].to_upper(), previewed, "the preview showed the founder this seed made")
 	t.eq(main.screen_kind, Main.Screen.GAME, "START opens the game")
 	t.eq(main.sim.company_name, "Smoke Test Co", "company name from the form")
 	t.eq(main.sim.seed_value, 4242, "seed from the form")
@@ -267,6 +348,11 @@ func test_bot_plays_through_the_screen() -> void:
 	t.check(cards >= 3, "event cards were answered on the card (%d)" % cards)
 	t.check(main.sim.staff.count() >= 3, "the bot hired through the same actions (%d people)" % main.sim.staff.count())
 	if main.screen_kind == Main.Screen.GAME:
+		# The ninetieth week may end on a card; the board deck waits until it is answered.
+		var left_open := 0
+		while _game().card_open() and left_open < 10:
+			await _tap("rsw_tab_%d" % (bot.choose(main.sim) + 1))
+			left_open += 1
 		_check_top_bar("after ninety weeks")
 		for k in 7:
 			_game().open_tab(k)
@@ -286,14 +372,14 @@ func test_settings_saved_and_applied() -> void:
 	if panel != null:
 		panel.master_slider.value = 40.0
 		near(main.settings.master, 0.4, 0.001, "the master slider sets the volume")
-		panel.scale_option.select(2)
-		panel.scale_option.item_selected.emit(2)
-		near(main.settings.ui_scale, 1.1, 0.001, "interface size option")
-		near(t.root.content_scale_factor, 1.1, 0.001, "interface size applied to the window")
+		panel.scale_option.select(0)
+		panel.scale_option.item_selected.emit(0)
+		near(main.settings.ui_scale, 0.8, 0.001, "interface size option")
+		near(t.root.content_scale_factor, 0.8, 0.001, "interface size applied to the window")
 		var cfg := ConfigFile.new()
 		t.eq(cfg.load(TEST_DIR + "/settings.cfg"), OK, "settings written to disk")
 		near(float(cfg.get_value("audio", "master", -1.0)), 0.4, 0.001, "saved master volume")
-		near(float(cfg.get_value("display", "ui_scale", -1.0)), 1.1, 0.001, "saved interface size")
+		near(float(cfg.get_value("display", "ui_scale", -1.0)), 0.8, 0.001, "saved interface size")
 		var bus := AudioServer.get_bus_index("Master")
 		near(db_to_linear(AudioServer.get_bus_volume_db(bus)), 0.4, 0.01, "master bus volume applied")
 	await _tap("rsw_menu")
@@ -363,6 +449,12 @@ func test_ending_records_and_replay() -> void:
 	t.eq(main.sim.outcome, CompanySim.Outcome.BANKRUPT, "no cash: bankrupt")
 	t.eq(main.screen_kind, Main.Screen.END, "the final edition shows")
 	t.check(_has_label(main.screen, "BANKRUPT"), "the verdict says bankrupt")
+	var road := (main.screen as EndScreen).milestones()
+	t.check(road.size() >= 2, "the road has the founding and the end")
+	if road.size() >= 2:
+		t.eq(str(road[0]["text"]), "FOUNDED AT A KITCHEN TABLE", "the road starts at the kitchen table")
+		t.check(str(road[road.size() - 1]["text"]).begins_with("RUNS OUT OF MONEY"), "the road ends with the money running out")
+	t.check(_has_label(main.screen, "THE ROAD HERE"), "the verdict block shows the road")
 	t.eq(main.records.games, 1, "the record counts the company")
 	t.check(FileAccess.file_exists(TEST_DIR + "/records.json"), "records written")
 	await _press(_button(main.screen, "BOARD DECK"))
@@ -381,6 +473,99 @@ func test_ending_records_and_replay() -> void:
 	await _close()
 
 
+## Every screen, at every interface size the settings offer, in a 16:9 window: nothing may reach
+## past the right or the bottom edge. Content inside a scroll box may run below its fold.
+func test_every_screen_fits_every_interface_size() -> void:
+	await _open()
+	t.root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var late := CompanySim.new()
+	late.new_game(2276, 0, "Fit Check Unlimited Holdings", T.Trait.COWBOY)
+	var bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 2276)
+	while late.week < 170 and late.outcome == CompanySim.Outcome.NONE:
+		bot.step(late)
+	t.check(late.staff.count() > 15, "a big company to lay out (%d people)" % late.staff.count())
+	for s: float in Settings.UI_SCALES:
+		main.settings.ui_scale = s
+		main.settings.apply_display(t.root)
+		var at := " at %d%%" % roundi(s * 100.0)
+		main.show_menu()
+		await _fits("menu" + at)
+		main.show_setup()
+		await _fits("setup" + at)
+		main.start_game(77, 1, "Memo Check", T.Trait.MENTOR, true)
+		await _fits("first memo" + at)
+		var copy := CompanySim.new()
+		copy.from_dict(late.to_dict())
+		if not copy.has_pending_card():
+			copy.queue_card("friday_push", {"subject": copy.staff.uids[1], "rival": -1})
+		main._begin(copy, false)
+		await _fits("event card" + at)
+		var answered := 0
+		while main.sim.has_pending_card() and answered < 10:
+			await _tap("rsw_tab_1")
+			answered += 1
+		t.check(not main.sim.has_pending_card(), "cards answered with the number keys")
+		for k in GameScreen.TAB_NAMES.size():
+			_game().open_tab(k)
+			await _fits("tab %d%s" % [k + 1, at])
+		main.open_board()
+		await _fits("board deck" + at)
+		main.close_all_overlays()
+		main.open_pause()
+		await _fits("pause menu" + at)
+		main.open_settings()
+		await _fits("settings" + at)
+		main.close_all_overlays()
+		main.open_slots(true)
+		await _fits("save slots" + at)
+		main.close_all_overlays()
+		main.open_help()
+		await _fits("help" + at)
+		main.close_all_overlays()
+		main.sim.cash = -5.0e6
+		main.step_week()
+		await _frames(1)
+		t.eq(main.screen_kind, Main.Screen.END, "the final edition shows" + at)
+		await _fits("final edition" + at)
+	await _close()
+
+
+## Checks that the visible controls stay inside the window's canvas.
+func _fits(where: String) -> void:
+	await _frames(3)
+	var canvas: Vector2 = t.root.get_visible_rect().size
+	var found := [0.0, "", 0.0, ""]
+	_reach(main, found)
+	t.check(float(found[0]) <= canvas.x + 1.0, "%s: fits the %d px width (reached %d px: %s)" % [where, int(canvas.x), int(found[0]), found[1]])
+	t.check(float(found[2]) <= canvas.y + 1.0, "%s: fits the %d px height (reached %d px: %s)" % [where, int(canvas.y), int(found[2]), found[3]])
+
+
+## found = [furthest right, what, furthest down, what]. Scroll boxes are measured, not their content.
+func _reach(node: Node, found: Array) -> void:
+	if node is Control:
+		var c := node as Control
+		if not c.is_visible_in_tree():
+			return
+		var r := c.get_global_rect()
+		if r.size.x > 0.5 and r.size.y > 0.5:
+			var what := c.get_class()
+			if c is Label:
+				what += " '%s'" % (c as Label).text.left(40)
+			elif c is Button:
+				what += " '%s'" % (c as Button).text.left(40)
+			what += " %s" % str(r)
+			if r.end.x > float(found[0]):
+				found[0] = r.end.x
+				found[1] = what
+			if r.end.y > float(found[2]):
+				found[2] = r.end.y
+				found[3] = what
+		if c is ScrollContainer:
+			return
+	for child in node.get_children():
+		_reach(child, found)
+
+
 func test_full_game_to_the_end_screen() -> void:
 	await _open()
 	main.start_game(3, 0, "Long Haul Co", T.Trait.PERFECTIONIST, false)
@@ -395,15 +580,55 @@ func test_full_game_to_the_end_screen() -> void:
 			continue
 		bot.act(main.sim)
 		main.advance_week()
-		if guard % 40 == 0:
+		if main.screen_kind == Main.Screen.GAME and main.sim.week % 6 == 0:
+			_game().open_tab(int(main.sim.week / 6.0) % 7)
 			await t.process_frame
+			_measure("tab %d, week %d" % [_game().tab_index + 1, main.sim.week])
 	t.eq(main.screen_kind, Main.Screen.END, "a whole game ends on the final edition")
+	_check_fits()
 	t.check(main.sim.outcome != CompanySim.Outcome.NONE, "the company has an ending")
 	t.check(main.sim.week > 52, "it lasted more than a year (week %d)" % main.sim.week)
 	await _frames(2)
 	await _press(_button(main.screen, "MAIN MENU"))
 	t.eq(main.screen_kind, Main.Screen.MENU, "MAIN MENU from the end screen")
 	t.check(not FileAccess.file_exists(SaveCodec.slot_path("autosave")), "a finished company leaves no autosave")
+	await _close()
+
+
+## The screens only read the company: a game played through the controller, with every tab, the
+## board deck and the cards drawn each week, ends in exactly the state of the same game played by
+## the bot alone. (The screenshot tour relies on this to pick its seed headless.)
+func test_screens_do_not_change_the_company() -> void:
+	var plain := CompanySim.new()
+	plain.new_game(515, 2, "Mirror Co", T.Trait.NIGHT_OWL)
+	var plain_bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 515)
+	while plain.week < 70 and plain.outcome == CompanySim.Outcome.NONE:
+		plain_bot.step(plain)
+	await _open()
+	main.start_game(515, 2, "Mirror Co", T.Trait.NIGHT_OWL, false)
+	await _frames(2)
+	var bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 515)
+	var guard := 0
+	while main.sim.week < plain.week and main.sim.outcome == CompanySim.Outcome.NONE and guard < 400:
+		guard += 1
+		_measure("tab %d, week %d" % [_game().tab_index + 1, main.sim.week])
+		var g := _game()
+		if g.card_open():
+			g.choose_card(bot.choose(main.sim))
+			await t.process_frame
+			continue
+		bot.act(main.sim)
+		g.refresh()
+		g.open_tab(main.sim.week % 7)
+		if main.sim.week % 10 == 5:
+			main.open_board()
+			await _frames(2)
+			main.close_overlay()
+		main.advance_week()
+		await t.process_frame
+	t.eq(main.sim.week, plain.week, "both games reached the same week")
+	t.eq(main.sim.state_hash(), plain.state_hash(), "the screens left the company exactly as the bot alone would")
+	_check_fits()
 	await _close()
 
 

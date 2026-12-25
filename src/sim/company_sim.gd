@@ -738,13 +738,25 @@ func _people() -> void:
 			else:
 				_news("%s TAKES THREE WEEKS OFF. DOCTOR'S ORDERS." % staff.names[i].to_upper(), "people")
 		elif not founder:
-			var p := 0.0
+			# Everyone leaves eventually: a small base rate, more when paid below what the market
+			# offers them, much more when unhappy or burnt out.
+			var p := T.QUIT_BASE_WEEKLY
+			var underpaid := (staff.expect[i] - staff.salary[i]) / maxf(staff.expect[i], 1.0)
+			if underpaid > 0.0:
+				p += minf(underpaid, 0.5) * T.QUIT_UNDERPAID_WEEKLY
+			var unhappy := staff.morale[i] < 35.0 or staff.burnout[i] > 85.0
 			if staff.morale[i] < 35.0:
 				p += (35.0 - staff.morale[i]) / 35.0 * 0.06
 			if staff.burnout[i] > 85.0:
 				p += 0.02
-			if p > 0.0 and rng.randf() < p:
-				_news("%s QUITS: 'I NEED TO FIND MYSELF, ELSEWHERE'" % staff.names[i].to_upper(), "people")
+			if rng.randf() < p:
+				var poacher := rivals.pick_alive(rng) if not unhappy else -1
+				if unhappy:
+					_news("%s QUITS: 'I NEED TO FIND MYSELF, ELSEWHERE'" % staff.names[i].to_upper(), "people")
+				elif poacher >= 0:
+					_news("%s HIRES AWAY %s WITH A BIGGER TITLE AND A WORSE CHAIR" % [rivals.names[poacher].to_upper(), staff.names[i].to_upper()], "people")
+				else:
+					_news("%s LEAVES TO START A PODCAST ABOUT LEAVING" % staff.names[i].to_upper(), "people")
 				_remove_staff(i)
 		i -= 1
 

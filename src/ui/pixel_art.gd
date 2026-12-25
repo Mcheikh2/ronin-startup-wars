@@ -49,7 +49,7 @@ const GLYPHS := {
 	"Y": "101101010010010", "Z": "111001010100111", "0": "111101101101111", "1": "010110010010111",
 	"2": "110001010100111", "3": "110001010001110", "4": "101101111001001", "5": "111100110001110",
 	"6": "011100111101111", "7": "111001010010010", "8": "111101111101111", "9": "111101111001110",
-	".": "000000000000010", "$": "011110010011110", "!": "010010010000010", "-": "000000111000000",
+	".": "000000000000010", "$": "011100010001110", "!": "010010010000010", "-": "000000111000000",
 	"+": "000010111010000", "%": "101001010100101", "/": "001001010100100", ":": "000010000010000",
 	"'": "010010000000000", " ": "000000000000000",
 }
@@ -66,6 +66,10 @@ static func text(img: Image, x: int, y: int, s: String, color: Color) -> void:
 		for i in 15:
 			if g[i] == "1":
 				px(img, cx + i % 3, y + int(i / 3.0), color)
+		if ch == "$":
+			# The S alone reads as a letter at 3x5; the stem through the top and bottom makes it money.
+			px(img, cx + 1, y - 1, color)
+			px(img, cx + 1, y + 5, color)
 		cx += 4
 
 
@@ -469,9 +473,14 @@ static func _loft(img: Image, w: int, h: int, wall_h: int) -> void:
 		frame(img, wx, 9, 30, 26, INK)
 		rect(img, wx + 15, 0, 1, 35, INK)
 		rect(img, wx, 21, 30, 1, INK)
-	# Bakery sign
-	rect(img, int(w * 0.12) + 36, 4, 30, 9, PAPER)
-	text(img, int(w * 0.12) + 38, 6, "BREAD", ORANGE_D)
+	# The old bakery sign, between the whiteboard (see room()) and the right window, clear of the
+	# office name plate in the top left corner.
+	var board_end := int(w * 0.40) + 44
+	var gap := w - 48 - board_end
+	if gap >= 34:
+		var sx := board_end + int((gap - 30) / 2.0)
+		rect(img, sx, 4, 30, 9, PAPER)
+		text(img, sx + 2, 6, "BREAD", ORANGE_D)
 
 
 static func _printworks(img: Image, w: int, h: int, wall_h: int) -> void:

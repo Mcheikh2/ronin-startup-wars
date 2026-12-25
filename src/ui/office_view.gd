@@ -11,6 +11,9 @@ const Fonts := preload("res://src/ui/fonts.gd")
 
 const SCALE_BY_TIER := [5, 5, 4, 3, 2]
 const FPS := 8.0
+const POPUP_SECONDS := 1.8
+## Where each label lane starts, as fractions of the view (x centre, baseline).
+const POPUP_LANES := [Vector2(0.5, 0.58), Vector2(0.27, 0.42), Vector2(0.73, 0.42)]
 
 var sim: CompanySim
 var animate := true
@@ -52,7 +55,7 @@ func _process(delta: float) -> void:
 	if not _popups.is_empty():
 		for p in _popups:
 			p["t"] = float(p["t"]) + delta
-		var kept := _popups.filter(func(p: Dictionary) -> bool: return float(p["t"]) < 2.2)
+		var kept := _popups.filter(func(p: Dictionary) -> bool: return float(p["t"]) < POPUP_SECONDS)
 		_popups.assign(kept)
 		dirty = true
 	if _flash > 0.0:
@@ -62,9 +65,27 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## A short label that rises from the office, e.g. "+3 CUSTOMERS" or "INCIDENT".
-func popup(text: String, color: Color = P.ORANGE) -> void:
-	_popups.append({"text": text, "color": color, "t": 0.0, "x": randf_range(0.3, 0.7)})
+## A short label that rises from the office, e.g. "+3 CUSTOMERS" or "INCIDENT". One label per
+## kind is alive at a time (a newer one takes its place), each kind in its own lane, so fast weeks
+## never stack labels on top of each other.
+func popup(text: String, color: Color = P.ORANGE, kind: String = "") -> void:
+	var key := kind if not kind.is_empty() else text
+	for p in _popups:
+		if str(p["kind"]) == key:
+			p["text"] = text
+			p["color"] = color
+			p["t"] = 0.0
+			queue_redraw()
+			return
+	var lane := 0
+	var used := {}
+	for p in _popups:
+		used[int(p["lane"])] = true
+	while used.has(lane) and lane < POPUP_LANES.size() - 1:
+		lane += 1
+	if used.has(lane):
+		_popups.pop_front()
+	_popups.append({"text": text, "color": color, "t": 0.0, "kind": key, "lane": lane})
 	queue_redraw()
 
 
@@ -247,17 +268,19 @@ func _draw() -> void:
 	# Incident flash: a hard orange frame, no glow
 	if _flash > 0.0 and int(_flash * 6.0) % 2 == 0:
 		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), P.ORANGE, false, 6.0)
-	# Rising labels
+	# Rising labels: a flat block with a hard ink offset, rising for a moment, then gone.
 	for p in _popups:
 		var t: float = p["t"]
 		var txt: String = p["text"]
-		var fsize := 26
-		var w := Fonts.head().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + 20
-		var x := size.x * float(p["x"]) - w * 0.5
-		var y := size.y * 0.55 - t * 60.0
+		var fsize := 22
+		var w := Fonts.head().get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + 24
+		var lane: Vector2 = POPUP_LANES[int(p["lane"])]
+		var x := clampf(size.x * lane.x - w * 0.5, 8.0, size.x - w - 8.0)
+		var y := size.y * lane.y - minf(t, 0.6) * 40.0
 		var c: Color = p["color"]
-		draw_rect(Rect2(x, y - 30, w, 38), c)
-		draw_string(Fonts.head(), Vector2(x + 10, y), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, P.INK if c == P.ORANGE else P.BONE)
+		draw_rect(Rect2(x + 4, y - 26, w, 34), P.INK)
+		draw_rect(Rect2(x, y - 30, w, 34), c)
+		draw_string(Fonts.head(), Vector2(x + 12, y - 5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, P.INK if c == P.ORANGE else P.BONE)
 
 
 func _get_tooltip(at_position: Vector2) -> String:

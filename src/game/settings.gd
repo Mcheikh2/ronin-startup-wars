@@ -4,7 +4,10 @@ extends RefCounted
 const DEFAULT_PATH := "user://settings.cfg"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const WINDOW_MODES := ["Windowed", "Fullscreen", "Exclusive fullscreen"]
-const UI_SCALES := [0.9, 1.0, 1.1, 1.25]
+## Interface sizes. The screens are composed for a 1600 x 900 canvas; a size above 100% would
+## shrink the canvas below that, so only smaller sizes (more room) are offered. The UI tests
+## check every screen at every size listed here.
+const UI_SCALES := [0.8, 0.9, 1.0]
 
 var path := DEFAULT_PATH
 var master := 0.8
@@ -28,7 +31,7 @@ func load_file() -> void:
 	var res: Variant = cfg.get_value("display", "resolution", resolution)
 	if res is Vector2i:
 		resolution = res
-	ui_scale = clampf(float(cfg.get_value("display", "ui_scale", ui_scale)), 0.75, 1.5)
+	ui_scale = clampf(float(cfg.get_value("display", "ui_scale", ui_scale)), float(UI_SCALES[0]), float(UI_SCALES[UI_SCALES.size() - 1]))
 	tutorial = bool(cfg.get_value("game", "tutorial", tutorial))
 	autosave = bool(cfg.get_value("game", "autosave", autosave))
 

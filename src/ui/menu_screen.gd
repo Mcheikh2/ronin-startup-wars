@@ -6,7 +6,7 @@ const SaveCodec := preload("res://src/sim/save_codec.gd")
 const P := preload("res://src/ui/palette.gd")
 const Fonts := preload("res://src/ui/fonts.gd")
 const UI := preload("res://src/ui/ui.gd")
-const PX := preload("res://src/ui/pixel_art.gd")
+const FounderScene := preload("res://src/ui/founder_scene.gd")
 const Fmt := preload("res://src/sim/fmt.gd")
 
 var main  # the game controller (src/game/main.gd), untyped to avoid a preload cycle
@@ -40,16 +40,17 @@ func _ready() -> void:
 	tagline.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(tagline)
 
-	var hero := Hero.new()
-	hero.set_anchor_and_offset(SIDE_LEFT, 0.56, -430)
+	var hero := FounderScene.new()
+	hero.ink_shirt = false
+	hero.set_anchor_and_offset(SIDE_LEFT, 0.56, -430, true)
 	hero.set_anchor_and_offset(SIDE_RIGHT, 0.56, -46)
-	hero.set_anchor_and_offset(SIDE_TOP, 1.0, -300)
+	hero.set_anchor_and_offset(SIDE_TOP, 1.0, -300, true)
 	hero.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -60)
 	add_child(hero)
 
 	# Right: the menu
 	var right := UI.vbox(0)
-	right.set_anchor_and_offset(SIDE_LEFT, 0.56, 70)
+	right.set_anchor_and_offset(SIDE_LEFT, 0.56, 70, true)
 	right.set_anchor_and_offset(SIDE_RIGHT, 1.0, -70)
 	right.set_anchor_and_offset(SIDE_TOP, 0.0, 290)
 	right.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -40)
@@ -78,7 +79,9 @@ func _ready() -> void:
 		record_line = "%s  /  %d WON  /  BEST ARR %s" % [founded, int(rec.wins), Fmt.money(float(rec.best_arr))]
 	right.add_child(UI.caps(record_line, 13, P.INK))
 	right.add_child(UI.gap(6))
-	right.add_child(UI.caps("V%s  /  GODOT 4.5.1  /  TYPE: ARCHIVO, SPACE GROTESK (OFL)  /  CODE MIT, ART CC BY 4.0" % T.GAME_VERSION, 11, P.INK_FAINT))
+	var credits := UI.caps("V%s  /  GODOT 4.5.1  /  TYPE: ARCHIVO, SPACE GROTESK (OFL)  /  CODE MIT, ART CC BY 4.0" % T.GAME_VERSION, 11, P.INK_FAINT)
+	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(credits)
 	if _first != null:
 		_first.grab_focus.call_deferred()
 
@@ -126,50 +129,3 @@ class Poster extends Control:
 		draw_rect(Rect2(split, 0, 10, size.y), P.ORANGE)
 		for i in 6:
 			draw_rect(Rect2(size.x - 64 - i * 18, 64, 10, 120 - i * 18), P.INK)
-
-
-## The founder at the kitchen table, typing, with a robot helper. Pixel art, nearest filtering.
-class Hero extends Control:
-	var _frame := 0
-	var _accum := 0.0
-	var _tex: ImageTexture
-
-	func _ready() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_render()
-
-	func _process(delta: float) -> void:
-		_accum += delta
-		if _accum > 0.22:
-			_accum = 0.0
-			_frame += 1
-			_render()
-
-	func _render() -> void:
-		var img := Image.create(64, 40, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		PX.blit(img, PX.plant(true), 2, 20)
-		PX.blit(img, PX.chair(), 25, 18)
-		var typing := 1 + _frame % 2 if _frame % 5 != 0 else 0
-		PX.blit(img, PX.person(4127, 0, T.Trait.NIGHT_OWL, true, typing, false), 24, 12)
-		PX.rect(img, 10, 26, 44, 3, PX.WOOD)
-		PX.rect(img, 10, 29, 44, 1, PX.WOOD_D)
-		PX.rect(img, 13, 29, 3, 11, PX.WOOD_D)
-		PX.rect(img, 48, 29, 3, 11, PX.WOOD_D)
-		PX.blit(img, PX.laptop(), 18, 21)
-		PX.rect(img, 40, 23, 3, 3, PX.PAPER)
-		PX.px(img, 43, 24, PX.PAPER)
-		PX.blit(img, PX.robot(1, _frame % 3 == 0), 46, 13 + int(_frame / 2.0) % 2)
-		if _tex == null:
-			_tex = ImageTexture.create_from_image(img)
-		else:
-			_tex.update(img)
-		queue_redraw()
-
-	func _draw() -> void:
-		if _tex == null:
-			return
-		var s := floorf(minf(size.x / 64.0, size.y / 40.0))
-		var w := Vector2(64, 40) * s
-		draw_texture_rect(_tex, Rect2(size - w, w), false)

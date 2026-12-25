@@ -19,6 +19,8 @@ const Icons := preload("res://src/ui/icons.gd")
 const EventDeck := preload("res://src/sim/event_deck.gd")
 
 const TAB_NAMES := ["COMPANY", "PRODUCT", "TEAM", "MARKET", "MONEY", "OPS", "NEWS"]
+## Width of the tab column; the office, numbers and work panel take the rest.
+const RIGHT_COLUMN := 610
 const PRESETS := [
 	["SHIP IT", [0.85, 0.05, 0.05, 0.05]],
 	["BALANCED", [0.6, 0.15, 0.15, 0.1]],
@@ -93,20 +95,25 @@ func _ready() -> void:
 	left.add_child(_build_work_panel())
 
 	var right := UI.vbox(0)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.custom_minimum_size.x = 560
+	right.size_flags_horizontal = Control.SIZE_FILL
+	right.custom_minimum_size.x = RIGHT_COLUMN
 	body.add_child(right)
 	right.add_child(_build_tabs())
 	var card := UI.panel("Card")
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(card)
 	_tab_scroll = ScrollContainer.new()
-	_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Tab content never widens the column: anything too wide is clipped (and the UI tests fail).
+	_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tab_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.add_child(_tab_scroll)
+	var gutter := MarginContainer.new()
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_theme_constant_override("margin_right", 16)
+	_tab_scroll.add_child(gutter)
 	_tab_body = UI.vbox(14)
 	_tab_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tab_scroll.add_child(_tab_body)
+	gutter.add_child(_tab_body)
 
 	_ticker = Ticker.new()
 	_ticker.sim = sim
@@ -134,15 +141,17 @@ func _build_top_bar() -> Control:
 	var bar := UI.panel("InkPanel")
 	bar.custom_minimum_size.y = 68
 	top_bar = bar
-	var h := UI.hbox(26)
+	var h := UI.hbox(20)
 	bar.add_child(h)
 	var name_box := UI.vbox(0)
-	name_box.custom_minimum_size.x = 300
+	name_box.custom_minimum_size.x = 340
 	_company = UI.label("", Fonts.head(), 28, P.BONE)
 	_company.clip_text = true
 	_company.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_box.add_child(_company)
 	_product = UI.caps("", 12, P.ORANGE)
+	_product.clip_text = true
+	_product.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_box.add_child(_product)
 	h.add_child(name_box)
 
@@ -441,7 +450,7 @@ func do_launch() -> void:
 		toast(why)
 		return
 	main.audio.play("launch")
-	office.popup("SHIPPED %s" % sim.version_label().to_upper(), P.ORANGE)
+	office.popup("SHIPPED %s" % sim.version_label().to_upper(), P.ORANGE, "launch")
 	refresh()
 	_tutorial.on_event("launched")
 

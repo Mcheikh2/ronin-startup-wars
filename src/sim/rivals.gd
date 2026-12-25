@@ -62,6 +62,17 @@ func setup(market: Dictionary, rng: RandomNumberGenerator) -> void:
 			focus.append(float(def["focus"][s]))
 
 
+## A random rival that is still in business and selling, or -1.
+func pick_alive(rng: RandomNumberGenerator) -> int:
+	var open := PackedInt32Array()
+	for k in count():
+		if alive[k] == 1 and is_in_market(k):
+			open.append(k)
+	if open.is_empty():
+		return -1
+	return open[rng.randi_range(0, open.size() - 1)]
+
+
 func is_in_market(k: int) -> bool:
 	return alive[k] == 1 and active[k] == 1
 

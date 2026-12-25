@@ -213,13 +213,13 @@ func advance_week() -> void:
 			"incident":
 				sound = "alarm"
 				g.office.flash()
-				g.office.popup("INCIDENT", P.ORANGE)
+				g.office.popup("INCIDENT", P.ORANGE, "incident")
 			"money":
 				if sim.cash > cash_before + 50000.0:
 					sound = "cash"
 	var gained := sim.total_customers() - customers_before
 	if gained >= 1.0 and sim.week % 2 == 0:
-		g.office.popup("+%d CUSTOMERS" % int(gained), P.GREEN)
+		g.office.popup("+%d CUSTOMERS" % int(gained), P.GREEN, "customers")
 	audio.play(sound)
 	if settings.autosave and sim.week % AUTOSAVE_EVERY == 0 and sim.outcome == CompanySim.Outcome.NONE:
 		autosave()

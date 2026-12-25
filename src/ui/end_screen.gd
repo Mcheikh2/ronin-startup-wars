@@ -8,6 +8,11 @@ const P := preload("res://src/ui/palette.gd")
 const Fonts := preload("res://src/ui/fonts.gd")
 const UI := preload("res://src/ui/ui.gd")
 const Chart := preload("res://src/ui/chart.gd")
+const EventDeck := preload("res://src/sim/event_deck.gd")
+
+## Lines in the verdict block's timeline, and stories under the figures.
+const MAX_MILESTONES := 7
+const MAX_STORIES := 2
 
 var main  # the game controller
 var sim: CompanySim
@@ -82,12 +87,29 @@ func _ready() -> void:
 	verdict_box.add_child(vv)
 	vv.add_child(UI.display(str(verdict[0]), 110, verdict[3]))
 	vv.add_child(UI.para(str(verdict[1]), 20, verdict[3], Fonts.body_medium()))
+	var road := milestones()
+	if not road.is_empty():
+		vv.add_child(UI.gap(8))
+		vv.add_child(UI.block(verdict[3], 0, 2))
+		vv.add_child(UI.caps("THE ROAD HERE", 12, verdict[3]))
+		var rows := UI.grid(2, 12, 5)
+		vv.add_child(rows)
+		for m: Dictionary in road:
+			var when := UI.num(Fmt.date(int(m["week"])), 13, verdict[3])
+			when.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			rows.add_child(when)
+			var what := UI.caps(str(m["text"]), 11, verdict[3])
+			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			what.custom_minimum_size.x = 120
+			rows.add_child(what)
 	vv.add_child(UI.spacer(false))
 	vv.add_child(UI.caps("%s  /  %s" % [str(sim.market()["name"]).to_upper(), str(T.TRAIT_NAMES[sim.founder_trait]).to_upper() + " FOUNDER"], 12, verdict[3]))
 	cols.add_child(verdict_box)
 
+	var mid := UI.vbox(10)
+	mid.custom_minimum_size.x = 520
 	var stats := UI.grid(3, 26, 14)
-	stats.custom_minimum_size.x = 520
 	var peak_mrr := 0.0
 	for v in sim.hist_mrr:
 		peak_mrr = maxf(peak_mrr, v)
@@ -105,7 +127,21 @@ func _ready() -> void:
 		["DECISIONS", str(sim.decisions.size())], ["PEOPLE WHO LEFT", str(sim.departures)], ["RIVALS OUTLIVED", str(rivals_dead + sim.rivals.newcomers)],
 	]:
 		stats.add_child(UI.figure(f[0], f[1], 30))
-	cols.add_child(stats)
+	mid.add_child(stats)
+	var stories := also_in_this_edition()
+	if not stories.is_empty():
+		mid.add_child(UI.spacer(false))
+		mid.add_child(UI.block(P.INK, 0, 2))
+		mid.add_child(UI.caps("ALSO IN THIS EDITION", 12, P.INK))
+		for item: Dictionary in stories:
+			var story := UI.vbox(2)
+			story.add_child(UI.caps(Fmt.date(int(item["week"])), 11, P.INK_SOFT))
+			var hl := UI.label(str(item["text"]), Fonts.head(), 20, P.INK)
+			hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hl.custom_minimum_size.x = 200
+			story.add_child(hl)
+			mid.add_child(story)
+	cols.add_child(mid)
 	var chart_card := UI.panel("Card")
 	chart_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cv := UI.vbox(6)
@@ -130,6 +166,89 @@ func _ready() -> void:
 	buttons.add_child(UI.button("MAIN MENU", main.show_menu, "InkButton"))
 	root.add_child(buttons)
 	_first.grab_focus.call_deferred()
+
+
+## The company's road in a few lines: the founding, the first launch, each move and round, the end.
+func milestones() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var who := sim.company_name.to_upper() + " "
+	var launched := false
+	for item: Dictionary in sim.news:
+		var text := str(item["text"])
+		var kind := str(item["kind"])
+		var line := ""
+		if kind == "company":
+			line = text.trim_prefix(who).trim_prefix("IS ").replace(" IN ANNUAL RECURRING REVENUE", " ARR")
+		elif kind == "launch" and not launched:
+			launched = true
+			line = "FIRST LAUNCH: " + text.trim_prefix(who + "SHIPS ")
+		elif kind == "money" and text.begins_with(who + "RAISES "):
+			line = text.trim_prefix(who)
+			var cut := line.find(" FROM ")
+			if cut > 0:
+				line = line.left(cut)
+		elif kind == "money" and text.contains(" BUYS " + who):
+			line = text
+		if not line.is_empty():
+			out.append({"week": int(item["week"]), "text": line})
+	if out.size() > MAX_MILESTONES:
+		# Keep the first two and the latest ones; the ending is always the last line.
+		var kept: Array[Dictionary] = [out[0], out[1]]
+		kept.append_array(out.slice(out.size() - (MAX_MILESTONES - 2)))
+		out = kept
+	return out
+
+
+## Headlines of the cards the company answered, the six exclusives first, newest first.
+func also_in_this_edition() -> Array[Dictionary]:
+	var featured: Array[Dictionary] = []
+	var others: Array[Dictionary] = []
+	for k in range(sim.decisions.size() - 1, -1, -1):
+		var d: Dictionary = sim.decisions[k]
+		var def := EventDeck.get_def(str(d["id"]))
+		if def.is_empty() or str(def.get("kind", "")) == "system":
+			continue
+		var item := _headline_of(int(d["week"]), str(def["kind"]), str(def["headline"]))
+		if item.is_empty():
+			continue
+		if bool(def.get("featured", false)):
+			featured.append(item)
+		else:
+			others.append(item)
+	var out: Array[Dictionary] = []
+	for group: Array[Dictionary] in [featured, others]:
+		for item in group:
+			if out.size() < MAX_STORIES:
+				out.append(item)
+	return out
+
+
+## The news line a card printed: same week, same kind, and every fixed part of its template.
+func _headline_of(week: int, kind: String, template: String) -> Dictionary:
+	var parts := PackedStringArray()
+	var rest := template
+	while true:
+		var open := rest.find("{")
+		if open < 0:
+			parts.append(rest)
+			break
+		parts.append(rest.left(open))
+		var close := rest.find("}", open)
+		if close < 0:
+			break
+		rest = rest.substr(close + 1)
+	for item: Dictionary in sim.news:
+		if int(item["week"]) != week or str(item["kind"]) != kind:
+			continue
+		var text := str(item["text"])
+		var ok := true
+		for part in parts:
+			if not part.strip_edges().is_empty() and not text.contains(part.strip_edges()):
+				ok = false
+				break
+		if ok:
+			return item
+	return {}
 
 
 func _replay() -> void:
