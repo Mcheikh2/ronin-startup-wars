@@ -1,0 +1,114 @@
+## Versioned JSON saves: exact round trip, identical continuation, and refusal of bad files.
+extends RefCounted
+
+const T := preload("res://src/sim/tuning.gd")
+const CompanySim := preload("res://src/sim/company_sim.gd")
+const AutoPlayer := preload("res://src/sim/autoplayer.gd")
+const SaveCodec := preload("res://src/sim/save_codec.gd")
+
+const TEST_PATH := "user://saves/test_roundtrip.json"
+
+var t
+
+
+func _company(weeks: int, game_seed: int = 9) -> CompanySim:
+	var sim := CompanySim.new()
+	sim.new_game(game_seed, game_seed % 3, "Round Trip Ltd", T.Trait.NIGHT_OWL)
+	var bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, game_seed)
+	bot.play(sim, weeks)
+	return sim
+
+
+func test_round_trip_keeps_every_field() -> void:
+	var sim := _company(120)
+	t.check(sim.launched, "the company has launched by week 120")
+	var text := SaveCodec.to_json(sim)
+	var result := SaveCodec.from_json(text)
+	t.check(bool(result["ok"]), "the save loads")
+	if not bool(result["ok"]):
+		return
+	var loaded: CompanySim = result["sim"]
+	t.eq(loaded.state_hash(), sim.state_hash(), "identical state after the round trip")
+	t.eq(loaded.week, sim.week, "same week")
+	t.eq(loaded.cash, sim.cash, "exactly the same cash")
+	t.eq(loaded.staff.count(), sim.staff.count(), "same team")
+	t.eq(loaded.rng.state, sim.rng.state, "same random number generator state")
+
+
+func test_loaded_game_continues_identically() -> void:
+	for game_seed in [3, 9, 14]:
+		var original := _company(90, game_seed)
+		var loaded: CompanySim = SaveCodec.from_json(SaveCodec.to_json(original))["sim"]
+		# Two fresh bots with the same seed make the same decisions from here on.
+		var bot_a := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 500 + game_seed)
+		var bot_b := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 500 + game_seed)
+		bot_a.play(original, 170)
+		bot_b.play(loaded, 170)
+		t.eq(loaded.week, original.week, "seed %d: same week after 80 more" % game_seed)
+		t.eq(loaded.state_hash(), original.state_hash(), "seed %d: identical company 80 weeks after loading" % game_seed)
+
+
+func test_open_card_and_queue_survive_saving() -> void:
+	var sim := _company(60)
+	while sim.has_pending_card():
+		sim.resolve_card(0)
+	sim.queue_card("keynote", {"subject": 0, "rival": -1})
+	sim.queue_card("coffee_machine", {"subject": -1, "rival": -1})
+	sim.resolve_card(2)
+	var loaded: CompanySim = SaveCodec.from_json(SaveCodec.to_json(sim))["sim"]
+	t.eq(str(loaded.pending_card.get("id", "")), "coffee_machine", "the open card is still open")
+	t.eq(loaded.scheduled.size(), sim.scheduled.size(), "scheduled consequences survive")
+	t.eq(typeof(loaded.scheduled[loaded.scheduled.size() - 1]["due"]), TYPE_INT, "due weeks come back as integers")
+	t.eq(typeof(loaded.pending_card["ctx"]["subject"]), TYPE_INT, "card context comes back as integers")
+	t.check(not loaded.can_tick(), "the loaded game waits for the open card")
+	loaded.resolve_card(0)
+	sim.resolve_card(0)
+	sim.tick()
+	loaded.tick()
+	t.eq(loaded.state_hash(), sim.state_hash(), "and continues identically after answering it")
+
+
+func test_file_slots_save_and_load() -> void:
+	var sim := _company(40)
+	t.eq(SaveCodec.save_file(sim, TEST_PATH), OK, "writes the file")
+	t.check(FileAccess.file_exists(TEST_PATH), "file exists in user://saves")
+	var info := SaveCodec.describe(TEST_PATH)
+	t.eq(str(info.get("company", "")), "Round Trip Ltd", "the slot shows the company name")
+	t.eq(int(info.get("week", -1)), sim.week, "and the week")
+	t.eq(int(info.get("version", -1)), T.SAVE_VERSION, "and the format version")
+	var result := SaveCodec.load_file(TEST_PATH)
+	t.check(bool(result["ok"]), "loads from disk")
+	if bool(result["ok"]):
+		t.eq((result["sim"] as CompanySim).state_hash(), sim.state_hash(), "same company from disk")
+	DirAccess.remove_absolute(TEST_PATH)
+	t.check(not bool(SaveCodec.load_file(TEST_PATH)["ok"]), "an empty slot reports an error instead of crashing")
+
+
+func test_hand_edited_numbers_win_over_the_exact_copy() -> void:
+	var sim := _company(30)
+	var data: Dictionary = JSON.parse_string(SaveCodec.to_json(sim))
+	t.check(str(data.get("exact", "")).length() > 100, "the save carries the exact number block")
+	(data["sim"] as Dictionary)["cash"] = 1234567.0
+	var result := SaveCodec.from_json(JSON.stringify(data))
+	t.check(bool(result["ok"]), "the edited save loads")
+	if bool(result["ok"]):
+		t.eq((result["sim"] as CompanySim).cash, 1234567.0, "the edited cash is used")
+		t.eq((result["sim"] as CompanySim).week, sim.week, "everything else is kept")
+	data.erase("exact")
+	var plain := SaveCodec.from_json(JSON.stringify(data))
+	t.check(bool(plain["ok"]), "a save without the exact block still loads")
+
+
+func test_bad_files_are_refused() -> void:
+	var garbage := SaveCodec.from_json("this is not json {")
+	t.check(not bool(garbage["ok"]), "garbage is refused")
+	var other := SaveCodec.from_json(JSON.stringify({"format": "someone-elses-game", "version": 1}))
+	t.check(not bool(other["ok"]), "another game's file is refused")
+	var sim := _company(10)
+	var data: Dictionary = JSON.parse_string(SaveCodec.to_json(sim))
+	data["version"] = T.SAVE_VERSION + 1
+	var future := SaveCodec.from_json(JSON.stringify(data))
+	t.check(not bool(future["ok"]), "a save from a newer version is refused")
+	t.check(str(future.get("error", "")).contains("newer"), "with a readable reason")
+	data["version"] = 0
+	t.check(not bool(SaveCodec.from_json(JSON.stringify(data))["ok"]), "version 0 is refused")

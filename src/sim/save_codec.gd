@@ -1,6 +1,13 @@
 ## Versioned JSON save files in user://saves/.
 ## The envelope carries a format tag and a version number; loading refuses unknown formats and
 ## saves from newer versions, and migrates older versions step by step (none exist yet: v1).
+##
+## Numbers are written as ordinary, readable JSON numbers. Godot's JSON reader does not always
+## return the exact double that was written (it can be one bit off), and one bit is enough for a
+## loaded company to drift away from the one that was saved. So the envelope also carries
+## "exact": the bit patterns of every number in "sim", in document order, as base64. On load each
+## number takes its exact value when the two agree to nine digits; a number edited by hand in the
+## readable part no longer agrees, and the edit wins.
 extends RefCounted
 
 const T := preload("res://src/sim/tuning.gd")
@@ -15,6 +22,9 @@ static func slot_path(slot: String) -> String:
 
 
 static func to_json(sim: CompanySim) -> String:
+	var state := sim.to_dict()
+	var numbers := PackedFloat64Array()
+	_collect_numbers(state, numbers)
 	var envelope := {
 		"format": T.SAVE_FORMAT,
 		"version": T.SAVE_VERSION,
@@ -23,9 +33,10 @@ static func to_json(sim: CompanySim) -> String:
 		"company": sim.company_name,
 		"week": sim.week,
 		"cash": sim.cash,
-		"sim": sim.to_dict(),
+		"sim": state,
+		"exact": Marshalls.raw_to_base64(numbers.to_byte_array()),
 	}
-	# full_precision keeps every float exact, so a loaded game continues identically.
+	# Keys keep their insertion order (no sorting), so the reader walks numbers in the same order.
 	return JSON.stringify(envelope, "\t", false, true)
 
 
@@ -45,9 +56,55 @@ static func from_json(text: String) -> Dictionary:
 	if version < 1:
 		return {"ok": false, "error": "Unknown save format version %d" % version}
 	data = migrate(data, version)
+	if typeof(data.get("sim")) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "The save has no company in it"}
+	var state: Dictionary = data["sim"]
+	var exact_text := str(data.get("exact", ""))
+	if not exact_text.is_empty():
+		var exact := Marshalls.base64_to_raw(exact_text).to_float64_array()
+		var found := PackedFloat64Array()
+		_collect_numbers(state, found)
+		if found.size() == exact.size():
+			_restore_numbers(state, exact, [0])
 	var sim := CompanySim.new()
-	sim.from_dict(data["sim"])
+	sim.from_dict(state)
 	return {"ok": true, "sim": sim}
+
+
+static func _collect_numbers(v: Variant, out: PackedFloat64Array) -> void:
+	match typeof(v):
+		TYPE_INT, TYPE_FLOAT:
+			out.append(float(v))
+		TYPE_DICTIONARY:
+			var d: Dictionary = v
+			for key: Variant in d.keys():
+				_collect_numbers(d[key], out)
+		TYPE_ARRAY:
+			for item: Variant in (v as Array):
+				_collect_numbers(item, out)
+
+
+static func _restore_numbers(v: Variant, exact: PackedFloat64Array, cursor: Array) -> Variant:
+	match typeof(v):
+		TYPE_INT, TYPE_FLOAT:
+			var i: int = cursor[0]
+			cursor[0] = i + 1
+			var readable := float(v)
+			var e := exact[i]
+			if absf(e - readable) <= 1e-9 * maxf(1.0, absf(e)):
+				return e
+			return v
+		TYPE_DICTIONARY:
+			var d: Dictionary = v
+			for key: Variant in d.keys():
+				d[key] = _restore_numbers(d[key], exact, cursor)
+			return d
+		TYPE_ARRAY:
+			var a: Array = v
+			for k in a.size():
+				a[k] = _restore_numbers(a[k], exact, cursor)
+			return a
+	return v
 
 
 ## Upgrades an older save, one version at a time. Version 1 is the first format.
