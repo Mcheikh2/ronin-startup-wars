@@ -4,6 +4,7 @@ extends Control
 const P := preload("res://src/ui/palette.gd")
 const Fonts := preload("res://src/ui/fonts.gd")
 const Fmt := preload("res://src/sim/fmt.gd")
+const T := preload("res://src/sim/tuning.gd")
 
 var series: Array = []            # Array of PackedFloat64Array, same length
 var colors: Array = []
@@ -88,7 +89,8 @@ func _draw() -> void:
 		# Year ticks
 		for i in n:
 			var week := first_week + i
-			if week % 52 == 0 and week > 0:
+			# A year starts at each tick; week 260 is the end of the game, not the start of a sixth year.
+			if week % T.WEEKS_PER_YEAR == 0 and week > 0 and week < T.MAX_WEEKS:
 				var x: float = (to_point.call(i, lo) as Vector2).x
 				draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), P.BONE_DEEP, 1.0)
 				draw_string(Fonts.caps(), Vector2(x - 30, plot.end.y + 18), "Y%d" % int(week / 52.0 + 1.0), HORIZONTAL_ALIGNMENT_CENTER, 60, 11, P.INK_SOFT)

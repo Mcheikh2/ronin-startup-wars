@@ -3,6 +3,7 @@ extends RefCounted
 
 const T := preload("res://src/sim/tuning.gd")
 const CompanySim := preload("res://src/sim/company_sim.gd")
+const Fmt := preload("res://src/sim/fmt.gd")
 
 var t  # the runner
 
@@ -382,6 +383,17 @@ func test_five_years_end_the_game() -> void:
 	sim.cash = 1.0e9
 	sim.tick()
 	t.eq(sim.outcome, CompanySim.Outcome.TIMEOUT, "week 260 ends the run")
+
+
+## Added in review: the last week used to read "Y6 W01" and "VOL. 6" in a five-year game.
+func test_dates_stay_inside_the_five_years() -> void:
+	t.eq(Fmt.date(0), "Y1 W01", "the first week")
+	t.eq(Fmt.date(51), "Y1 W52", "the last week of year one")
+	t.eq(Fmt.date(52), "Y2 W01", "the first week of year two")
+	t.eq(Fmt.date(T.MAX_WEEKS - 1), "Y5 W52", "the last week of year five")
+	t.eq(Fmt.date(T.MAX_WEEKS), "Y5 W52", "the end of the game is still year five")
+	t.eq(Fmt.year_of(T.MAX_WEEKS), 5, "and the paper's last volume is five")
+	t.eq(Fmt.year_of(52), 2, "volume two starts in week 52")
 
 
 func test_rivals_run_their_own_simulation() -> void:

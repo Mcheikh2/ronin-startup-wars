@@ -1,6 +1,8 @@
 ## Number formatting shared by the simulation's headlines and the UI.
 extends RefCounted
 
+const T := preload("res://src/sim/tuning.gd")
+
 
 static func money(v: float) -> String:
 	var a := absf(v)
@@ -38,7 +40,15 @@ static func signed_pct(v: float) -> String:
 	return ("+%d%%" % p) if p >= 0 else ("%d%%" % p)
 
 
+## "Y1 W01" for the week being played. The clock stops at week 260, the end of year five, which
+## is shown as Y5 W52 rather than as the first week of a sixth year the game never plays.
 static func date(week: int) -> String:
-	var year := int(week / 52.0) + 1
-	var w := week - (year - 1) * 52 + 1
+	var shown := mini(week, T.MAX_WEEKS - 1)
+	var year := int(shown / float(T.WEEKS_PER_YEAR)) + 1
+	var w := shown - (year - 1) * T.WEEKS_PER_YEAR + 1
 	return "Y%d W%02d" % [year, w]
+
+
+## The year a week is shown in (the newspaper's volume number), never past year five.
+static func year_of(week: int) -> int:
+	return int(mini(week, T.MAX_WEEKS - 1) / float(T.WEEKS_PER_YEAR)) + 1

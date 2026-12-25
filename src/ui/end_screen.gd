@@ -54,7 +54,7 @@ func _ready() -> void:
 	root.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -30)
 	add_child(root)
 	var top := UI.hbox(12)
-	top.add_child(UI.caps("VOL. %d  /  NO. %d" % [sim.year(), sim.week], 12, P.INK_SOFT))
+	top.add_child(UI.caps("VOL. %d  /  NO. %d" % [Fmt.year_of(sim.week), sim.week], 12, P.INK_SOFT))
 	top.add_child(UI.spacer())
 	top.add_child(UI.tag("FINAL EDITION", P.ORANGE, P.INK, 14))
 	top.add_child(UI.spacer())

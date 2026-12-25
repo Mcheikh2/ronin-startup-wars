@@ -75,7 +75,7 @@ func show_card() -> void:
 	var kind := str(def.get("kind", "system"))
 
 	var top := UI.hbox(12)
-	top.add_child(UI.caps("VOL. %d  /  NO. %d" % [sim.year(), sim.week], 11, P.INK_SOFT))
+	top.add_child(UI.caps("VOL. %d  /  NO. %d" % [Fmt.year_of(sim.week), sim.week], 11, P.INK_SOFT))
 	top.add_child(UI.spacer())
 	top.add_child(UI.caps(Fmt.date(sim.week) + "  /  " + sim.company_name.to_upper() + " EDITION", 11, P.INK_SOFT))
 	top.add_child(UI.spacer())
