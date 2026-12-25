@@ -37,15 +37,18 @@ and found five defects, all fixed with a test each:
   `records.json` wrongly.
 
 It also found that the first headless import of a fresh clone crashes inside Godot 4.5.1 in about
-one clone in three on this machine (7 of 20, at the builder's commit too). A second run finishes the
-import and everything then passes. The cause is in the engine and was not found; the README now says
-to run the import again, and the CI workflow retries it.
+one clone in three on this machine (7 of 20, at the builder's commit too). The wave-2 fixes measured
+it: with Godot's threaded import, 5 of 12 fresh clones crashed when Godot had run on the machine
+before; with the project importing on one thread (now committed), 0 of 12 did, nor any of 12 with an
+empty Godot home (`VERIFICATION.md`, "Wave 2 fixes"). The cause in the engine was not found, so the
+README keeps "run the import again" as a fallback, and the CI workflow still retries it.
 
 ## Evidence
 
 | What | Result | Where |
 |---|---|---|
-| Tests | 73 passed, 0 failed, 1,177 checks, exit code 0 (69 before the review, all reproduced) | `tests/last-run.txt` |
+| Tests | 73 passed, 0 failed, 1,177 checks, exit code 0 (69 before the review, all reproduced; again on a fresh clone in wave 2) | `tests/last-run.txt` |
+| First import of a fresh clone | one-thread import: 0 of 24 crashed (12 with an empty Godot home, 12 with a used one); threaded: 5 of 12 with a used home | `VERIFICATION.md`, "Wave 2 fixes" |
 | Runner exit code on failure | 1, checked with a throwaway failing suite; seen again when the review ran its new tests on the old code (4 failed, exit 1) | `docs/DECISIONS.md` (Testing), `VERIFICATION.md` |
 | Strict analyzer pass | 52 scripts loaded, 0 failed | `tools/lint.sh` |
 | Balance, 200 seeds | balanced 73% wins, aggressive 9%, frugal 12%, random 0% (re-run by the review: identical) | `docs/BALANCE.md` |
@@ -58,8 +61,8 @@ to run the import again, and the CI workflow retries it.
 
 - **No exported build.** Godot export templates are not installed on this machine, so no export was
   attempted. Run with `godot --path .`.
-- **First import can crash.** Run `godot --headless --path . --import` again if it stops with a
-  crash (exit code 139); see the README's install steps.
+- **First import: the engine's crash is avoided, not fixed.** The project imports on one thread,
+  which avoided Godot 4.5.1's crash in every trial; if an import still stops, run it again (README).
 - **Not played by a person.** All play so far was by tests, bots, the tour and the reviewer's
   scripted key and mouse input.
 - **Windows 11 only.** Linux and macOS have not been run.

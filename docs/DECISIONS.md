@@ -172,3 +172,22 @@ the evidence for each.
   picked without drawing from the game's random stream, or every seed would play differently, so this is
   left to the builder), letting someone go costs the rest of the team 6 morale where a resignation costs
   3 (it reads as intended, "the team takes it badly"), and the balance figures.
+
+## Wave 2 fixes (2026-12-25)
+
+- **The project imports on one thread.** Twelve fresh-clone imports per condition, each with a new
+  Godot home: the default threaded import crashed (exit 139) in 5 of 12 when the home held a copy of
+  a used one (editor settings and the editor documentation cache), and in 0 of 12 with an empty home;
+  with `editor/import/use_multiple_threads=false`, 0 of 12 in either case, at no measurable cost in
+  import time (`VERIFICATION.md`, "Wave 2 fixes"). The setting is committed; README keeps "run it
+  again" as a fallback, since the engine's fault itself was not found.
+- **Trials use a seeded home, not the machine's own.** The wave-1 reviews tied the crash to Godot's
+  documentation cache from earlier runs. Copying one used home into each run's new home reproduces
+  that state without touching the machine's own Godot folders, and keeps runs independent of each
+  other. Conditions were interleaved run by run so that machine load hit them alike.
+- **Users read plain `godot`; contributors on the build machine use the isolation helper.** README
+  shows plain `godot` commands; CONTRIBUTING describes `tools/godot-iso.sh` and its `.godot-home/`,
+  which git ignores.
+- **The release folder holds a source archive.** Export templates are not installed, so the only
+  artifact that can be built from the committed source is a `git archive` of the final commit;
+  `builds/ronin-startup-wars/` has it with `SHA256SUMS.txt` and `BUILD.txt`.

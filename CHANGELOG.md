@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed (wave 2, 2026-12-25)
+
+- The first import of a fresh clone no longer crashes in Godot 4.5.1's threaded importer: the project
+  imports on one thread (`editor/import/use_multiple_threads=false`). In fresh-clone trials 5 of 12
+  threaded imports crashed on a machine where Godot had run before, 0 of 24 on one thread.
+- `.godot-home/` (the workspace's isolation helper) is ignored by git; `tests/import_trials.sh`
+  repeats the first import on fresh clones and counts crashes.
+
 Fixes from the independent review of 2026-12-25 (`VERIFICATION.md`). The save format is unchanged.
 
 ### Fixed

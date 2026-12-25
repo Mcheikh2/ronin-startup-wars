@@ -22,7 +22,7 @@
     "Pixel artist"
   ],
   "status": "playable-slice",
-  "status_note": "The whole game loop is built and works from source: menu, setup, five years of weekly play, event cards, saves, settings, tutorial and both endings. It was driven by input and seen working: the UI tests press the buttons, send real mouse clicks and key events and play bot-driven sessions to the end screen; the screenshot tour played a full 252-week game in a real window through the game's handlers and key bindings (11 screenshots, all looked at); and the independent review played two whole games in a real window with key and mouse events only (VERIFICATION.md). The review reproduced the builder's 69 passing tests on a clean clone, found and fixed five defects (two medium: damaged saves with out-of-range values loaded and then raised script errors; a HIRE button on a tab waiting for its rebuild could hire the wrong candidate), and added four tests: 73 pass. Not yet: a playtest by a person, exported builds (export templates are not installed), any platform other than Windows 11, and judging the synthesised sound by ear.",
+  "status_note": "The whole game loop is built and works from source: menu, setup, five years of weekly play, event cards, saves, settings, tutorial and both endings. It was driven by input and seen working: the UI tests press the buttons, send real mouse clicks and key events and play bot-driven sessions to the end screen; the screenshot tour played a full 252-week game in a real window through the game's handlers and key bindings (11 screenshots, all looked at); and the independent review played two whole games in a real window with key and mouse events only (VERIFICATION.md). The review reproduced the builder's 69 passing tests on a clean clone, found and fixed five defects (two medium: damaged saves with out-of-range values loaded and then raised script errors; a HIRE button on a tab waiting for its rebuild could hire the wrong candidate), and added four tests: 73 pass. Not yet: a playtest by a person, exported builds (export templates are not installed), any platform other than Windows 11, and judging the synthesised sound by ear. Wave 2 (2026-12-25): the first-import crash was measured on fresh clones, 12 runs per condition (Godot's default threaded import crashed in 5 of 12 with a used Godot home, one-thread import in 0 of 12), and the project now imports on one thread; a fresh clone of the fix imported and passed all 73 tests.",
   "working": [
     "Weekly simulation of 260 weeks with cash, burn, MRR/ARR and three customer segments (tests/test_sim_rules.gd: revenue, cash, customers and churn tests; bot games in tests/test_autoplay.gd)",
     "Employee hiring from a candidate pool, job ads and desk limits (test_hiring_respects_office_desks; HIRE and POST A JOB AD pressed in test_tab_and_work_buttons_change_the_company); HIRE, RAISE and REST act on the person shown even when the tab is waiting for its once-a-second rebuild (test_buttons_on_a_waiting_tab_act_on_the_person_shown, added in review)",
@@ -72,7 +72,7 @@
   ],
   "known_limitations": [
     "No exported builds: Godot export templates are not installed on the build machine, so no export was attempted; the game runs from source with Godot 4.5.1",
-    "The first 'godot --headless --path . --import' of a fresh clone sometimes crashes inside Godot 4.5.1 (7 of 20 on the build machine), often before the fonts are imported; running it again finishes the import (README, Install)",
+    "Godot 4.5.1's default threaded import crashed during or right after the first headless import of a fresh clone in 5 of 12 wave-2 trials when Godot had run on the machine before (7 of 20 in wave 1); the project now imports on one thread, which crashed in 0 of 12, but the fault inside the engine was not found, so README keeps 'run it again' as a fallback (VERIFICATION.md, Wave 2 fixes)",
     "Interface sizes only 80, 90 and 100%: the screens are laid out for a 1600 x 900 canvas",
     "At the two fast clock speeds with a big team, the open Team or News tab is rebuilt once a second, which gave one long frame of roughly 90 to 240 ms per second in the benchmark runs",
     "English only",
@@ -85,14 +85,14 @@
     "Godot 4.5.1 standard build (installed separately, not bundled)",
     "Archivo and Space Grotesk variable fonts (SIL OFL 1.1, bundled in assets/fonts)"
   ],
-  "install": "Install Godot 4.5.1 (standard build), then from the project folder: godot --headless --path . --import (run it again if it crashes; see README, Install)",
+  "install": "Install Godot 4.5.1 (standard build), then from the project folder: godot --headless --path . --import (once, after cloning: imports the fonts; see README, Install)",
   "launch": "godot --path .",
   "test_command": "godot --headless --path . -s res://tests/run_tests.gd",
   "build": {
-    "ran": false,
-    "ok": false,
-    "command": "none: Godot export templates are not installed, so no export was attempted; the game runs from source (godot --path .)",
-    "artifact": null,
+    "ran": true,
+    "ok": true,
+    "command": "git archive --format=zip --prefix=ronin-startup-wars/ -o ../../builds/ronin-startup-wars/ronin-startup-wars-source.zip HEAD (a source archive of the final commit: Godot export templates are not installed, so no export was attempted; see builds/ronin-startup-wars/BUILD.txt)",
+    "artifact": "builds/ronin-startup-wars/ronin-startup-wars-source.zip",
     "date": "2026-12-25"
   },
   "tests": {
@@ -200,6 +200,12 @@
       "caption": "Review playtest by key and mouse events: the same company bankrupt in Y2 W51 after an early office move; the bankrupt final edition at 90%.",
       "kind": "godot",
       "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_play.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/play2\" (final-edition.png, copied and renamed)"
+    },
+    {
+      "file": "docs/screenshots/wave2-import-trials.png",
+      "caption": "Wave 2: three fresh clones of 3706bd0 imported headless with a used Godot home on the committed one-thread setting: 0 of 3 crashed, all 3 sources imported.",
+      "kind": "terminal",
+      "command": "node \"$RONIN_ROOT/tools/termshot.mjs\" --out docs/screenshots/wave2-import-trials.png --cwd . --title \"Fresh-clone first imports with a used Godot home, as committed (one thread)\" -- bash tests/import_trials.sh 3 termshot-used-home --seed-home=.wave2/seed-home"
     }
   ],
   "performance": [
@@ -254,7 +260,7 @@
     "by": "verify agent, wave 1",
     "date": "2026-12-25",
     "open_issues": [
-      "medium: the first headless import of a fresh clone crashes inside Godot 4.5.1 about one time in three on the build machine (7 of 20, the builder's commit too); a second run finishes it; documented in the README, retried in CI; cause not found",
+      "low: the first headless import of a fresh clone crashed inside Godot 4.5.1 (7 of 20 in wave 1); wave 2 measured 5 of 12 crashes with Godot's default threaded import and a used Godot home against 0 of 12 on one thread, and the project now imports on one thread; the engine's fault itself was not found, README keeps the retry as a fallback",
       "medium: no exported build; export templates are not installed, so the game runs from source only",
       "medium: not played by a person; all play was by tests, bots, the screenshot tour and the reviewer's scripted key and mouse input",
       "low: only Windows 11 was run; Linux, macOS and the CI workflow are untested",

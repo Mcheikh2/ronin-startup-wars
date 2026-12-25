@@ -107,3 +107,17 @@ ones the balanced bot would pick; the other decisions follow a few simple rules 
 | `review-continue-damaged-autosave.png` | The main menu after that game, with the autosave damaged by hand: CONTINUE now opens the load screen and says "Could not continue. The save is damaged: 'office_tier' is out of range" (before the review the button did nothing, and a save like this loaded and raised script errors). |
 | `review-playtest-90-percent.png` | The real-input playtest, Review Rig Ltd (seed 31337, AI platform, Night owl founder) in Y1 W31 at the 90% interface size, just after v1.4 shipped: the company tab with goals, last week's money and the next office. |
 | `review-playtest-bankrupt.png` | The same playtest at its end: bankrupt in Y2 W51 (week 102) after moving into the co-working corner with two people. A naive human strategy losing is the expected result here, not a defect. |
+
+## Wave 2: first imports of fresh clones (terminal capture)
+
+| File | What it shows |
+|---|---|
+| `wave2-import-trials.png` | `tests/import_trials.sh` at commit `3706bd0`: three fresh clones, each imported headless with a new Godot home seeded from a used one (the state in which 5 of 12 imports on Godot's default threads crashed); with the committed one-thread setting none crashed, and every import was complete (3 sources, all products written, no `.tmp` left, class and uid caches written). |
+
+Command, from the project folder with `tools/env.sh` sourced and `GODOT` exported. `.wave2/seed-home`
+was a copy of a Godot home after one import (`editor_settings-4.5.tres`, `keystores/debug.keystore` and
+the `editor_doc_cache-4.5.res` documentation cache); it was deleted with the rest of the wave-2 scratch.
+
+```sh
+node "$RONIN_ROOT/tools/termshot.mjs" --out docs/screenshots/wave2-import-trials.png --cwd . --title "Fresh-clone first imports with a used Godot home, as committed (one thread)" -- bash tests/import_trials.sh 3 termshot-used-home --seed-home=.wave2/seed-home
+```
