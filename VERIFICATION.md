@@ -254,7 +254,7 @@ caches carry over); the clone's `project.godot` patched for the condition; then
 with a copy of a home after one import (Godot's `editor_settings-4.5.tres`, `debug.keystore` and the
 3,033,680-byte `editor_doc_cache-4.5.res`), which stands for a machine where Godot has run before; the
 wave-1 reviews tied the crash to that cache. The conditions were run interleaved, one run of each in
-turn, at commit `65e7d91` (2026-12-25, 11:44 to 12:05 UTC).
+turn, at commit `65e7d91` (2026-12-25, 11:46 to 12:05 UTC).
 
 | Condition | Runs | Crashed | Import incomplete | Seconds, mean (range) |
 |---|---|---|---|---|
@@ -275,7 +275,7 @@ eight projects did. The setting cost no measurable time. **The setting is kept.*
 
 | Command | Result |
 |---|---|
-| `bash tests/import_trials.sh 1 <condition>/<NN> [--threads=off] [--seed-home=<used home>]`, 48 runs | the table above |
+| `bash tests/import_trials.sh 1 <condition>/<NN> [--threads=off] [--seed-home=<used home>]`, 48 runs | the table above; one line per run in `docs/import-trials-2026-12-25.txt` |
 | `bash tests/import_trials.sh 3 termshot-used-home --seed-home=.wave2/seed-home` at `3706bd0` | 0 of 3 crashed, all complete (`docs/screenshots/wave2-import-trials.png`) |
 | fresh clone of `3706bd0`, empty Godot home: `bash "$GODOT_ISO" --headless --path . --import` | exit 0, 6.0 s, no error lines |
 | the same clone: `bash "$GODOT_ISO" --headless --path . -s res://tests/run_tests.gd` | **73 passed, 0 failed, 1,177 checks**, exit 0 |
