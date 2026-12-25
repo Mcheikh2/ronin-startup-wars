@@ -166,9 +166,11 @@ the state (`to_dict()`), and `exact`: every number of the state as base64 float6
 Godot's JSON reader can return a float one bit off, which is enough for a loaded company to drift;
 on load, each number takes its exact value when the readable one agrees to nine digits, so hand
 edits still win. Before a company is built, its shape is compared with a new company's (every field
-present, the same kind of value, equal-length parallel arrays); a damaged file is refused with the
-field named. Newer versions are refused; older versions would be migrated step by step (version 1
-is the only one so far).
+present, the same kind of value, equal-length parallel arrays), and then its range is checked
+(`SaveCodec.range_problem()`: every value that picks from a fixed table, such as the market, office,
+price steps, traits, campaigns and event cards, is in range, the history series agree in length, and
+the founder is on the staff); a damaged file is refused with the field named. Newer versions are
+refused; older versions would be migrated step by step (version 1 is the only one so far).
 
 ## The game
 

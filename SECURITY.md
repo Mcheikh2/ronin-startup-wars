@@ -22,10 +22,12 @@ Saves and records are plain JSON, read with Godot's JSON parser, which only prod
 strings, booleans, arrays and dictionaries. The game never turns save data into Godot objects or
 resources (no `str_to_var`, no `bytes_to_var` with objects, no `load()` of a user file), so a save
 file cannot carry code. Before a company is built from a save, the loader checks the format tag, the
-version and the shape of the data, and refuses a damaged file with a reason. Saves are safe to share.
+version, the shape of the data and the range of every value that picks from one of the game's tables
+(market, office, prices, traits, campaigns, event cards and the like), and refuses a damaged file with
+a reason. Saves are safe to share.
 
-Values of the right shape are trusted: editing a save can give a company any amount of cash. That is
-a feature of a single-player game, not a vulnerability.
+Values of the right shape and in range are trusted: editing a save can give a company any amount of
+cash. That is a feature of a single-player game, not a vulnerability.
 
 `settings.cfg` is a Godot `ConfigFile`, which the engine reads with its general Variant parser. The
 game only uses its own keys from it and converts and clamps each value, but do not use a settings

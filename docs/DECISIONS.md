@@ -138,3 +138,37 @@ The screenshots were reviewed as an art director would, four times:
 
 - **No exported builds.** Godot export templates are not installed on the build machine, so no official
   export was attempted. The game runs from source with Godot 4.5.1 (`godot --path .`).
+
+## Review (verify agent, wave 1, 2026-12-25)
+
+Decisions taken by the independent reviewer while fixing what the review found. `VERIFICATION.md` has
+the evidence for each.
+
+- **A save is checked for range, not only for shape.** `SaveCodec.range_problem()` refuses a file whose
+  values pick from the game's fixed tables out of range (market, office, prices, traits, roles, rival
+  styles, campaigns, event cards, scheduled choices and follow-ups), whose history series disagree in
+  length, whose split gives the engineers nothing to do, or whose staff has lost the founder. The
+  alternative, clamping bad values on load, was rejected: it would turn a damaged file into a different
+  company without saying so. The check was run against 9,728 saves written by the game itself (120
+  bot-played companies) and refused none of them.
+- **Buttons on a tab that is waiting for its rebuild act on the person shown.** The once-a-second tab
+  rebuild at the fast speeds stays (it is what keeps the frame time down, `docs/PERFORMANCE.md`); the
+  buttons stopped trusting list positions instead. HIRE looks the candidate up by name and looks, RAISE
+  and REST by uid, as LET GO already did. Rebuilding the tab after every week was rejected because it
+  brings back the hitch the throttle removed.
+- **Week 260 is shown as Y5 W52.** The clock stops at the end of year five, so the date, the volume number
+  and the chart never show a sixth year. The simulation's `year()` is unchanged; only what is shown is
+  capped (`Fmt.date`, `Fmt.year_of`).
+- **CONTINUE explains a failed load.** It opens the load screen with the reason, rather than staying on
+  the menu with a toast the menu does not have.
+- **The five-year goal is read as "by the end of year five".** The brief says "before year 5"; the
+  builder chose 260 weeks, and the help screen and the goals panel say "before the end of year five".
+  The menu tagline keeps the brief's words. Kept as built: changing the length of a run would change
+  every balance figure, and the in-game wording is exact.
+- **Lint ignores folders with a `.gdignore`.** Scratch copies and probes under `captures/` broke
+  `tools/lint.sh` for anyone who kept them. The reviewer's own probes are committed in `tools/review/`,
+  which has a `.gdignore`: they are run with `-s` and are not part of the game, the lint or the tests.
+- **Not changed:** the rival headlines repeat (one line per kind of rival action; variants must be
+  picked without drawing from the game's random stream, or every seed would play differently, so this is
+  left to the builder), letting someone go costs the rest of the team 6 morale where a resignation costs
+  3 (it reads as intended, "the team takes it badly"), and the balance figures.

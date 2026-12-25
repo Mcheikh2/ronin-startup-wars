@@ -6,7 +6,28 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
+Fixes from the independent review of 2026-12-25 (`VERIFICATION.md`). The save format is unchanged.
+
+### Fixed
+
+- A save holding values the game cannot use (a market, office, price step, trait, campaign or event
+  card that does not exist, history series of different lengths, a split with no work in it, a staff
+  list without the founder) is now refused with the field named. Before, it loaded and the first week
+  raised script errors.
+- HIRE on a tab waiting for its once-a-second rebuild at the fast speeds hires the person on the card
+  or nobody; before, it could hire whoever had taken that card's place in a new candidate list. RAISE
+  and REST find their person the same way.
+- A company that reaches week 260 is dated Y5 W52 and VOL. 5 on its final edition and road, not
+  Y6 W01 and VOL. 6, and the chart no longer labels a sixth year.
+- CONTINUE on an autosave that cannot be loaded opens the load screen with the reason instead of
+  doing nothing; an unreadable autosave is labelled as such on the menu.
+- `tools/lint.sh` skips folders with a `.gdignore`, so scratch scripts no longer fail it.
+- README: `records.json` keeps totals and the last 30 results; the menu shows the totals.
+
+### Added
+
+- Four tests for the fixes above (73 in all), and the reviewer's probes and capture scripts in
+  `tools/review/`.
 
 ## [0.1.0] - 2026-12-25
 

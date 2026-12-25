@@ -22,10 +22,10 @@
     "Pixel artist"
   ],
   "status": "playable-slice",
-  "status_note": "The whole game loop is built and works from source: menu, setup, five years of weekly play, event cards, saves, settings, tutorial and both endings. It was driven by input and seen working: the UI tests press the buttons, send real mouse clicks and key events and play bot-driven sessions to the end screen, and the screenshot tour played a full 252-week game in a real window through the game's handlers and key bindings (11 screenshots, all looked at). 69 tests pass. Not yet: a playtest by a person, exported builds (export templates are not installed), any platform other than Windows 11, and judging the synthesised sound by ear.",
+  "status_note": "The whole game loop is built and works from source: menu, setup, five years of weekly play, event cards, saves, settings, tutorial and both endings. It was driven by input and seen working: the UI tests press the buttons, send real mouse clicks and key events and play bot-driven sessions to the end screen; the screenshot tour played a full 252-week game in a real window through the game's handlers and key bindings (11 screenshots, all looked at); and the independent review played two whole games in a real window with key and mouse events only (VERIFICATION.md). The review reproduced the builder's 69 passing tests on a clean clone, found and fixed five defects (two medium: damaged saves with out-of-range values loaded and then raised script errors; a HIRE button on a tab waiting for its rebuild could hire the wrong candidate), and added four tests: 73 pass. Not yet: a playtest by a person, exported builds (export templates are not installed), any platform other than Windows 11, and judging the synthesised sound by ear.",
   "working": [
     "Weekly simulation of 260 weeks with cash, burn, MRR/ARR and three customer segments (tests/test_sim_rules.gd: revenue, cash, customers and churn tests; bot games in tests/test_autoplay.gd)",
-    "Employee hiring from a candidate pool, job ads and desk limits (test_hiring_respects_office_desks; HIRE and POST A JOB AD pressed in test_tab_and_work_buttons_change_the_company)",
+    "Employee hiring from a candidate pool, job ads and desk limits (test_hiring_respects_office_desks; HIRE and POST A JOB AD pressed in test_tab_and_work_buttons_change_the_company); HIRE, RAISE and REST act on the person shown even when the tab is waiting for its once-a-second rebuild (test_buttons_on_a_waiting_tab_act_on_the_person_shown, added in review)",
     "Developer personalities: eight traits that change output, debt, burnout and which events happen (test_cowboys_write_more_debt_than_perfectionists, test_friday_push_needs_a_cowboy, test_junior_feature_credit_grows_the_junior)",
     "Salaries against market expectations, raises, and underpaid people leaving (test_salary_expectations_hurt_morale_when_unpaid; test_people_leave_more_often_when_underpaid: 21 of 40 underpaid vs 3 of 40 fairly paid left within a year; RAISE pressed in the UI test)",
     "Office expansion over five tiers (test_office_upgrade_raises_morale_and_capacity; MOVE IN pressed in the UI test)",
@@ -44,17 +44,17 @@
     "Company reputation (test_marketing_and_reputation_raise_attractiveness)",
     "Employee burnout and crunch policy (test_crunch_burns_people_out; CRUNCH and NORMAL pressed in the UI test)",
     "Random events: 40 data-driven newspaper cards with delayed consequences, including the six required humorous ones (test_event_file_is_valid, test_required_humorous_events_exist, test_every_choice_of_every_event_applies_cleanly, test_delayed_consequence_arrives_later)",
-    "Win by $10M ARR or an exit with a $30M founder stake, lose by bankruptcy, end after five years (test_arr_target_is_a_win, test_exit_win_depends_on_the_founders_stake, test_running_out_of_cash_is_bankruptcy, test_five_years_end_the_game; the tour's game ends in the ARR win)",
+    "Win by $10M ARR or an exit with a $30M founder stake, lose by bankruptcy, end after five years (test_arr_target_is_a_win, test_exit_win_depends_on_the_founders_stake, test_running_out_of_cash_is_bankruptcy, test_five_years_end_the_game; the tour's game ends in the ARR win; the review's games ended five years up and bankrupt in a real window; the last week is shown as Y5 W52, test_dates_stay_inside_the_five_years)",
     "Main menu, new-company setup with an exact day-one preview, game screen with seven tabs, board deck and final edition (test_menu_setup_and_tutorial, test_full_game_to_the_end_screen; screenshots 01 to 11)",
-    "Pause menu on Esc, quit to menu with autosave, continue (test_menu_setup_and_tutorial, test_hotkeys_drive_the_game)",
-    "Settings saved to user://settings.cfg and applied: master volume, interface size (test_settings_saved_and_applied)",
-    "Versioned JSON save and load in user://saves: three slots, autosave, F5/F9, exact round trip, damaged or newer files refused with a reason (tests/test_save_load.gd, test_save_and_load_through_the_slots)",
+    "Pause menu on Esc, quit to menu with autosave, continue; CONTINUE on an autosave that cannot be loaded opens the load screen with the reason (test_menu_setup_and_tutorial, test_hotkeys_drive_the_game, test_continue_with_a_damaged_autosave_says_why; screenshot review-continue-damaged-autosave)",
+    "Settings saved to user://settings.cfg and applied: master volume, interface size (test_settings_saved_and_applied; in the review's real-window playtests a click on the master slider and the interface-size list at 80% and 90%, read back from the file)",
+    "Versioned JSON save and load in user://saves: three slots, autosave, F5/F9, exact round trip, damaged, out-of-range or newer files refused with a reason (tests/test_save_load.gd including test_out_of_range_values_are_refused_with_a_reason, test_save_and_load_through_the_slots; tools/review/probe_saves.gd refuses 21 of 21 hand-damaged saves; tools/review/probe_no_false_refusals.gd: 9,728 saves written by the game, none refused)",
     "Tutorial: six memos closed with Enter, clock held while open (test_menu_setup_and_tutorial; screenshot 03)",
-    "Keyboard and mouse: hotkeys through the InputMap, real key events through Input and real mouse clicks through the viewport (test_hotkeys_drive_the_game, test_real_mouse_clicks_and_key_presses_reach_the_game)",
+    "Keyboard and mouse: hotkeys through the InputMap, real key events through Input and real mouse clicks through the viewport (test_hotkeys_drive_the_game, test_real_mouse_clicks_and_key_presses_reach_the_game); two whole games played by key and mouse events alone in a real window (tools/review/review_play.gd, VERIFICATION.md)",
     "Progression and replayability: offices, rounds and team grow; records of finished companies; replay with the same seed (test_progression_over_time, test_ending_records_and_replay)",
     "Deterministic seeds: the same seed and actions give the same state hash, and the screens never change the simulation (tests/test_determinism.gd, test_screens_do_not_change_the_company; the tour's weekly shadow check)",
     "Autoplay balance harness over 200 seeds and four policies: balanced 73% wins, aggressive 9%, frugal 12%, random 0% (tools/balance.gd, docs/BALANCE.md; test_outcome_distribution_is_neither_trivial_nor_hopeless)",
-    "Every screen fits the 1600 x 900 canvas at 80, 90 and 100% interface size (test_every_screen_fits_every_interface_size)",
+    "Every screen fits the 1600 x 900 canvas at 80, 90 and 100% interface size (test_every_screen_fits_every_interface_size; the longest allowed company name, 28 wide letters, in tools/review/probe_long_name.gd)",
     "Code-drawn pixel-art office, people and AI agent robots in a flat four-colour poster interface with the two bundled fonts (seen in all 11 screenshots)",
     "Screenshot tour that plays a real game through the game's handlers and key bindings and checks itself against a headless copy every week (src/game/tour.gd, docs/screenshots/README.md)",
     "Benchmarks of the weekly tick, the live frame and each tab rebuild (tools/bench.gd, docs/PERFORMANCE.md)",
@@ -62,7 +62,7 @@
   ],
   "missing": [],
   "untested": [
-    "A full game played by a person: all play so far was by the tests, the bots and the screenshot tour",
+    "A full game played by a person: all play so far was by the tests, the bots, the screenshot tour and the reviewer's scripted key and mouse input",
     "Linux and macOS: only Windows 11 was run",
     "Fullscreen, exclusive fullscreen and window-size changes on a real display: the settings are saved and read back, but headless and capture runs do not apply display modes",
     "Window sizes other than 1600 x 900 in a real window: the layout is measured headless on the 1600 x 900 canvas at each interface size",
@@ -76,7 +76,9 @@
     "At the two fast clock speeds with a big team, the open Team or News tab is rebuilt once a second, which gave one long frame of roughly 90 to 240 ms per second in the benchmark runs",
     "English only",
     "The developer tools market is harder: the balanced bot wins 33 of 66 games there against 56 and 57 of 67 in the other markets",
-    "All performance numbers come from one shared machine and move between runs"
+    "All performance numbers come from one shared machine and move between runs",
+    "Rival headlines repeat: each kind of rival action has one line, so a long game shows the same sentence several times",
+    "The tests write temporary files in the game's own user folder (user://test_ui, user://saves/test_roundtrip.json) and remove them afterwards"
   ],
   "dependencies": [
     "Godot 4.5.1 standard build (installed separately, not bundled)",
@@ -94,7 +96,7 @@
   },
   "tests": {
     "ran": true,
-    "passed": 69,
+    "passed": 73,
     "failed": 0,
     "skipped": 0,
     "command": "godot --headless --path . -s res://tests/run_tests.gd",
@@ -167,6 +169,36 @@
       "caption": "The final edition: in week 252 the company passes $10M ARR; the verdict, the road there, the figures, two headlines from the run and MRR week by week.",
       "kind": "godot",
       "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/review-team-week-182.png",
+      "caption": "Review capture: seed 1 in Y4 W27 in the old print works, 21 of 32 desks; the team tab whose RAISE, REST and LET GO buttons act on the person shown.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_shots.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/shots4\" (then copied into docs/screenshots)"
+    },
+    {
+      "file": "docs/screenshots/review-final-edition-year-five.png",
+      "caption": "Review capture: the same company five years up at $9.85M ARR; the final edition reads VOL. 5 / NO. 260 and Y5 W52, and the road ends in Y5 W52.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_shots.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/shots4\" (then copied into docs/screenshots)"
+    },
+    {
+      "file": "docs/screenshots/review-continue-damaged-autosave.png",
+      "caption": "Review capture: CONTINUE clicked with a hand-damaged autosave opens the load screen and says why: the save is damaged, 'office_tier' is out of range.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_shots.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/shots4\" (then copied into docs/screenshots)"
+    },
+    {
+      "file": "docs/screenshots/review-playtest-90-percent.png",
+      "caption": "Review playtest by key and mouse events: Review Rig Ltd in Y1 W31 at the 90% interface size, just after v1.4 shipped, company tab open.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_play.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/play2\" (game-at-90-percent.png, copied and renamed)"
+    },
+    {
+      "file": "docs/screenshots/review-playtest-bankrupt.png",
+      "caption": "Review playtest by key and mouse events: the same company bankrupt in Y2 W51 after an early office move; the bankrupt final edition at 90%.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -s res://tools/review/review_play.gd -- --out=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/play2\" (final-edition.png, copied and renamed)"
     }
   ],
   "performance": [
@@ -199,6 +231,12 @@
       "value": "119,427 simulated weeks in 41.1 s (343.9 us per week including the bots)",
       "method": "tools/balance.gd --seeds=200, four policies, headless, Time.get_ticks_usec()",
       "date": "2026-12-25"
+    },
+    {
+      "metric": "Balance harness throughput, independent re-run",
+      "value": "119,427 simulated weeks in 34.6 s (289.4 us per week including the bots); the outcome table identical to docs/BALANCE.md",
+      "method": "the same command run by the reviewer on the same machine (VERIFICATION.md)",
+      "date": "2026-12-25"
     }
   ],
   "blockers": [],
@@ -211,10 +249,18 @@
     "A responsive layout for interface sizes above 100%"
   ],
   "review": {
-    "verdict": "not reviewed",
-    "by": "",
-    "date": "",
-    "open_issues": []
+    "verdict": "verified-with-issues",
+    "by": "verify agent, wave 1",
+    "date": "2026-12-25",
+    "open_issues": [
+      "medium: no exported build; export templates are not installed, so the game runs from source only",
+      "medium: not played by a person; all play was by tests, bots, the screenshot tour and the reviewer's scripted key and mouse input",
+      "low: only Windows 11 was run; Linux, macOS and the CI workflow are untested",
+      "low: fullscreen, other window sizes, the music and SFX sliders and the sound itself were not checked",
+      "low: rival headlines repeat (one line per kind of rival action)",
+      "low: the tests and every Godot run write in the game's own user folder (temporary test files, removed afterwards, and the engine's rotating logs)",
+      "low (known): a long frame once a second at fast speeds with a big team; the developer tools market is harder than the other two"
+    ]
   },
   "updated": "2026-12-25"
 }

@@ -1,8 +1,11 @@
 # Screenshots
 
-Every image here is a real frame of the running game, saved by the in-engine capture addon
-(`addons/ronin_capture/ronin_capture.gd`) while `src/game/tour.gd` played a company through the same
-functions and key bindings a player uses. Nothing is drawn or edited afterwards.
+Every image here is a real frame of the running game. The eleven numbered ones were saved by the
+in-engine capture addon (`addons/ronin_capture/ronin_capture.gd`) while `src/game/tour.gd` played a
+company through the same functions and key bindings a player uses; the five `review-*.png` ones were
+saved by the reviewer's scripts the same way the addon saves a frame (the window's viewport texture,
+read after `RenderingServer.frame_post_draw`; see the last section). Nothing is drawn or edited
+afterwards.
 
 All eleven were produced by one run on 2026-12-25 (Windows 11, Godot 4.5.1, window 1600 x 900):
 
@@ -58,3 +61,49 @@ command was run once more into a scratch folder. It printed the same three lines
 frames were compared with these by pixel: 01, 02, 08 and 11 are identical, and the other seven differ
 only where the screen moves in real time (the scrolling news ticker, the office animation, and in 05
 the card one pixel further into its slide-in).
+
+## Review screenshots (verify agent, wave 1, 2026-12-25)
+
+The eleven numbered frames still show the current build. After the review fixes the tour command above
+was run once more into a scratch folder (`captures/review/tour-after/`): it printed the same three lines
+(seed 2276, week 252, ARR 10018038; every week matched the headless copy), 01, 02, 08 and 11 came out
+byte-identical to the files here, and the other seven differ only in what moves in real time (06 was
+compared by eye).
+
+Five more real frames, captured by the reviewer after the review fixes (commit `0269342` and later),
+on the same machine (Windows 11, Godot 4.5.1 console build, NVIDIA GeForce RTX 5070 Ti, OpenGL 3.3
+Compatibility renderer), window 1600 x 900. Each was opened and looked at. The scripts that made them
+are in `tools/review/` (a folder Godot does not import, so lint and the tests do not load them).
+
+Three come from `tools/review/review_shots.gd`. It looks for the first seed whose balanced-bot company
+is still trading at week 260 (seed 1, Vertical SaaS, Cowboy founder), plays it week by week through the
+controller (`main.advance_week()`, cards answered through the game screen; the bot takes the decisions
+on the company directly, as the tour does), then goes back to the menu, damages the autosave by hand
+(office tier 9) and clicks CONTINUE with a real mouse event. Command, run from the project folder:
+
+```sh
+"$GODOT" --path . --resolution 1600x900 -s res://tools/review/review_shots.gd -- --out="E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/shots4"
+```
+
+It printed `seed with a five-year company: 1`, `left the loop at week 260, screen 3, outcome Five years
+up, ARR 9852949` and `engine errors and warnings during the run: 0`; the three PNGs were copied here.
+
+Two come from `tools/review/review_play.gd`, a whole game driven only by key and mouse events pushed
+through `Input` (the setup typed, the clock and tabs by key; a hire, a pay raise, an office move and
+three funding pitches, two of them raised, by mouse click; cards by number key; F5 and F9), with the
+interface switched to 90% in the settings at week 30 by a click and the arrow keys. Card choices are the
+ones the balanced bot would pick; the other decisions follow a few simple rules in the script. Command:
+
+```sh
+"$GODOT" --path . --resolution 1600x900 -s res://tools/review/review_play.gd -- --out="E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/captures/review/play2"
+```
+
+`game-at-90-percent.png` and `final-edition.png` from that folder were copied here under the names below.
+
+| File | What it shows |
+|---|---|
+| `review-team-week-182.png` | Seed 1 in Y4 W27 (week 182), the old print works, 21 of 32 desks: the team tab with the founder (paid in equity) and the RAISE, REST and LET GO buttons this review changed to act on the person shown. |
+| `review-final-edition-year-five.png` | The same company at week 260, five years up without a win at $9.85M ARR: the final edition now reads VOL. 5 / NO. 260 and Y5 W52 (it read VOL. 6 and Y6 W01 before the review), the road ends "Y5 W52 STILL HERE AFTER FIVE YEARS", and the chart has no sixth-year tick. |
+| `review-continue-damaged-autosave.png` | The main menu after that game, with the autosave damaged by hand: CONTINUE now opens the load screen and says "Could not continue. The save is damaged: 'office_tier' is out of range" (before the review the button did nothing, and a save like this loaded and raised script errors). |
+| `review-playtest-90-percent.png` | The real-input playtest, Review Rig Ltd (seed 31337, AI platform, Night owl founder) in Y1 W31 at the 90% interface size, just after v1.4 shipped: the company tab with goals, last week's money and the next office. |
+| `review-playtest-bankrupt.png` | The same playtest at its end: bankrupt in Y2 W51 (week 102) after moving into the co-working corner with two people. A naive human strategy losing is the expected result here, not a defect. |
