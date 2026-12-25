@@ -7,7 +7,7 @@ const T := preload("res://src/sim/tuning.gd")
 const PX := preload("res://src/ui/pixel_art.gd")
 
 const W := 64
-const H := 40
+const H := 30
 
 var looks := 4127
 var trait_id: int = T.Trait.NIGHT_OWL
@@ -44,18 +44,18 @@ func _process(delta: float) -> void:
 func _render() -> void:
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	PX.blit(img, PX.plant(true), 2, 20)
-	PX.blit(img, PX.chair(), 25, 18)
+	PX.blit(img, PX.plant(true), 2, 10)
+	PX.blit(img, PX.chair(), 25, 8)
 	var typing := 1 + _frame % 2 if _frame % 5 != 0 else 0
-	PX.blit(img, PX.person(looks, T.ROLE_ENGINEER, trait_id, ink_shirt, typing, false), 24, 12)
-	PX.rect(img, 10, 26, 44, 3, PX.WOOD)
-	PX.rect(img, 10, 29, 44, 1, PX.WOOD_D)
-	PX.rect(img, 13, 29, 3, 11, PX.WOOD_D)
-	PX.rect(img, 48, 29, 3, 11, PX.WOOD_D)
-	PX.blit(img, PX.laptop(), 18, 21)
-	PX.rect(img, 40, 23, 3, 3, PX.PAPER)
-	PX.px(img, 43, 24, PX.PAPER)
-	PX.blit(img, PX.robot(1, _frame % 3 == 0), 46, 13 + int(_frame / 2.0) % 2)
+	PX.blit(img, PX.person(looks, T.ROLE_ENGINEER, trait_id, ink_shirt, typing, false), 24, 2)
+	PX.rect(img, 10, 16, 44, 3, PX.WOOD)
+	PX.rect(img, 10, 19, 44, 1, PX.WOOD_D)
+	PX.rect(img, 13, 19, 3, 11, PX.WOOD_D)
+	PX.rect(img, 48, 19, 3, 11, PX.WOOD_D)
+	PX.blit(img, PX.laptop(), 18, 11)
+	PX.rect(img, 40, 13, 3, 3, PX.PAPER)
+	PX.px(img, 43, 14, PX.PAPER)
+	PX.blit(img, PX.robot(1, _frame % 3 == 0), 46, 3 + int(_frame / 2.0) % 2)
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(img)
 	else:

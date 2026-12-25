@@ -473,6 +473,43 @@ func test_ending_records_and_replay() -> void:
 	await _close()
 
 
+## At the fast speeds the weekly refresh rebuilds the open tab at most once a second; pausing
+## catches it up at once, and clicks always rebuild it.
+func test_fast_clock_rebuilds_the_tab_at_most_once_a_second() -> void:
+	await _open()
+	main.start_game(61, 0, "Throttle Co", T.Trait.MENTOR, false)
+	await _frames(2)
+	var g := _game()
+	g.open_tab(2)
+	main.speed = 3
+	main.paused = false
+	main.advance_week()
+	t.check(g._tab_dirty, "a week at the fastest speed right after a rebuild waits for the next slot")
+	t.eq(g._date.text, Fmt.date(main.sim.week), "the top bar is never held back")
+	main.paused = true
+	await _frames(1)
+	t.check(not g._tab_dirty, "pausing rebuilds the waiting tab at once")
+	main.speed = 1
+	main.paused = false
+	main.advance_week()
+	t.check(not g._tab_dirty, "at normal speed every week rebuilds the tab")
+	main.paused = true
+	await _close()
+
+
+## The screenshot tour never reads or writes the player's settings, records or saves, and ignores the mouse.
+func test_capture_runs_keep_the_players_files() -> void:
+	await _open()
+	main._isolate_capture()
+	t.check(main.settings.path.begins_with(Main.CAPTURE_DIR + "/"), "capture settings live in user://capture")
+	t.check(main.records.path.begins_with(Main.CAPTURE_DIR + "/"), "capture records live in user://capture")
+	t.check(SaveCodec.save_dir.begins_with(Main.CAPTURE_DIR + "/"), "capture saves live in user://capture")
+	t.check(main.get_viewport().gui_disable_input, "the real mouse cannot hover the capture")
+	t.check(DirAccess.dir_exists_absolute(SaveCodec.save_dir), "the capture save folder exists")
+	main.get_viewport().gui_disable_input = false
+	await _close()
+
+
 ## Every screen, at every interface size the settings offer, in a 16:9 window: nothing may reach
 ## past the right or the bottom edge. Content inside a scroll box may run below its fold.
 func test_every_screen_fits_every_interface_size() -> void:

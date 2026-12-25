@@ -22,6 +22,7 @@ var _start: Button
 var _scene: FounderScene
 var _founder_name: Label
 var _founder_line: Label
+var _money_line: Label
 var _rivals_line: Label
 var _rng := RandomNumberGenerator.new()
 
@@ -158,9 +159,9 @@ func _build_preview() -> Control:
 	_founder_name.custom_minimum_size.x = 60
 	who.add_child(_founder_name)
 	_founder_line = UI.caps("", 11, P.ORANGE_DARK)
-	_founder_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_founder_line.custom_minimum_size.x = 60
 	who.add_child(_founder_line)
+	_money_line = UI.caps("", 11, P.INK_SOFT)
+	who.add_child(_money_line)
 	_rivals_line = UI.para("", 14, P.INK_SOFT)
 	v.add_child(_rivals_line)
 	return card
@@ -174,7 +175,8 @@ func _update_preview() -> void:
 	day_one.new_game(_seed_value(), market, _name_edit.text, founder_trait)
 	_scene.set_person(day_one.staff.looks[0], day_one.staff.traits[0])
 	_founder_name.text = day_one.staff.names[0].to_upper()
-	_founder_line.text = "%s FOUNDER  /  %s IN THE BANK" % [str(T.TRAIT_NAMES[founder_trait]).to_upper(), Fmt.money(day_one.cash)]
+	_founder_line.text = "%s FOUNDER" % str(T.TRAIT_NAMES[founder_trait]).to_upper()
+	_money_line.text = "%s IN THE BANK" % Fmt.money(day_one.cash).to_upper()
 	var rival_names := PackedStringArray()
 	for k in day_one.rivals.count():
 		rival_names.append(day_one.rivals.names[k])

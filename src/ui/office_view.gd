@@ -234,11 +234,17 @@ func _draw_people(tier: int, cw: int, ch: int) -> void:
 					var bob2 := int(_frame / 2.0 + d) % 2
 					PX.blit(_img, PX.robot(tier_agent, _frame % 4 == 0), x + 20, y + 2 + bob2)
 				if sim.staff.burnout[d] >= 75.0:
-					PX.rect(_img, x + 10, y - 4, 7, 2, PX.INK_SOFT)
-					PX.rect(_img, x + 11, y - 5, 4, 1, PX.INK_SOFT)
+					# Burnout: a rain cloud over the head, with a flicker of lightning.
+					PX.rect(_img, x + 12, y - 8, 2, 1, PX.INK_SOFT)
+					PX.rect(_img, x + 15, y - 9, 3, 2, PX.INK_SOFT)
+					PX.rect(_img, x + 11, y - 7, 8, 1, PX.INK_SOFT)
+					PX.rect(_img, x + 10, y - 6, 10, 2, PX.INK_SOFT)
+					var drop := int(_frame + d) % 3
+					PX.px(_img, x + 11 + drop * 3, y - 3, PX.INK_SOFT)
 					if _frame % 4 < 2:
-						PX.px(_img, x + 13, y - 2, P.ORANGE)
-						PX.px(_img, x + 12, y - 1, P.ORANGE)
+						PX.px(_img, x + 15, y - 4, P.ORANGE)
+						PX.px(_img, x + 14, y - 3, P.ORANGE)
+						PX.px(_img, x + 15, y - 2, P.ORANGE)
 				if sim.crunch == 2:
 					PX.rect(_img, x + 18, y + 10, 2, 2, P.PAPER)
 					PX.px(_img, x + 18, y + 10, PX.INK)

@@ -11,7 +11,7 @@ const Chart := preload("res://src/ui/chart.gd")
 const EventDeck := preload("res://src/sim/event_deck.gd")
 
 ## Lines in the verdict block's timeline, and stories under the figures.
-const MAX_MILESTONES := 7
+const MAX_MILESTONES := 8
 const MAX_STORIES := 2
 
 var main  # the game controller
@@ -99,7 +99,8 @@ func _ready() -> void:
 			when.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			rows.add_child(when)
 			var what := UI.caps(str(m["text"]), 11, verdict[3])
-			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			what.clip_text = true
+			what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			what.custom_minimum_size.x = 120
 			rows.add_child(what)
@@ -177,8 +178,12 @@ func milestones() -> Array[Dictionary]:
 		var text := str(item["text"])
 		var kind := str(item["kind"])
 		var line := ""
-		if kind == "company":
+		if kind == "company" and text.begins_with("FIVE YEARS IN"):
+			line = "STILL HERE AFTER FIVE YEARS"
+		elif kind == "company":
 			line = text.trim_prefix(who).trim_prefix("IS ").replace(" IN ANNUAL RECURRING REVENUE", " ARR")
+			if line.contains(". "):
+				line = line.left(line.find(". "))
 		elif kind == "launch" and not launched:
 			launched = true
 			line = "FIRST LAUNCH: " + text.trim_prefix(who + "SHIPS ")
@@ -188,13 +193,18 @@ func milestones() -> Array[Dictionary]:
 			if cut > 0:
 				line = line.left(cut)
 		elif kind == "money" and text.contains(" BUYS " + who):
-			line = text
+			var buyer := text.left(text.find(" BUYS "))
+			line = "SOLD TO %s%s" % [buyer, text.substr(text.rfind(" FOR "))]
 		if not line.is_empty():
 			out.append({"week": int(item["week"]), "text": line})
 	if out.size() > MAX_MILESTONES:
-		# Keep the first two and the latest ones; the ending is always the last line.
+		# Keep the first two and the ending, and pick the rest evenly across the years between.
 		var kept: Array[Dictionary] = [out[0], out[1]]
-		kept.append_array(out.slice(out.size() - (MAX_MILESTONES - 2)))
+		var middle: Array = out.slice(2, out.size() - 1)
+		var slots := MAX_MILESTONES - 3
+		for k in slots:
+			kept.append(middle[int(float(k) * middle.size() / slots)])
+		kept.append(out[out.size() - 1])
 		out = kept
 	return out
 
@@ -203,14 +213,16 @@ func milestones() -> Array[Dictionary]:
 func also_in_this_edition() -> Array[Dictionary]:
 	var featured: Array[Dictionary] = []
 	var others: Array[Dictionary] = []
+	var seen := {}
 	for k in range(sim.decisions.size() - 1, -1, -1):
 		var d: Dictionary = sim.decisions[k]
 		var def := EventDeck.get_def(str(d["id"]))
-		if def.is_empty() or str(def.get("kind", "")) == "system":
+		if def.is_empty() or str(def.get("kind", "")) == "system" or seen.has(str(d["id"])):
 			continue
 		var item := _headline_of(int(d["week"]), str(def["kind"]), str(def["headline"]))
 		if item.is_empty():
 			continue
+		seen[str(d["id"])] = true
 		if bool(def.get("featured", false)):
 			featured.append(item)
 		else:

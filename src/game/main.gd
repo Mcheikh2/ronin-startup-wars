@@ -26,6 +26,8 @@ enum Screen { MENU, SETUP, GAME, END }
 
 ## Seconds per simulated week at speed 1, 2 and 3.
 const WEEK_SECONDS := [0.0, 1.2, 0.6, 0.25]
+## Settings, records and saves of a capture run (the studio screenshot tour), apart from the player's.
+const CAPTURE_DIR := "user://capture"
 const AUTOSAVE_EVERY := 13
 
 const ACTIONS := {
@@ -67,7 +69,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	register_actions()
 	capture_mode = _capture_enabled()
-	if not capture_mode:
+	if capture_mode:
+		_isolate_capture()
+	else:
 		settings.load_file()
 	records.load_file()
 	audio = AudioBox.new()
@@ -102,6 +106,23 @@ func _ready() -> void:
 func _capture_enabled() -> bool:
 	var cap := get_node_or_null("/root/RoninCapture")
 	return cap != null and bool(cap.get("enabled"))
+
+
+## A capture run starts from empty files in user://capture/ so every run shows the same screens and
+## the player's own settings, records and saves are never read or written. The tour drives the game
+## through the input map; the real mouse is ignored, so a cursor resting on the window cannot hover
+## a button or raise a tooltip in the screenshots.
+func _isolate_capture() -> void:
+	settings.path = CAPTURE_DIR + "/settings.cfg"
+	records.path = CAPTURE_DIR + "/records.json"
+	SaveCodec.save_dir = CAPTURE_DIR + "/saves"
+	for dir_path: String in [SaveCodec.save_dir, CAPTURE_DIR]:
+		var d := DirAccess.open(dir_path)
+		if d != null:
+			for f in d.get_files():
+				d.remove(f)
+	DirAccess.make_dir_recursive_absolute(SaveCodec.save_dir)
+	get_viewport().gui_disable_input = true
 
 
 static func register_actions() -> void:
@@ -227,7 +248,7 @@ func advance_week() -> void:
 		g.refresh()
 		show_end()
 		return
-	g.refresh()
+	g.refresh(true)
 	if sim.has_pending_card():
 		g.show_card()
 	g.after_week()

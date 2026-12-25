@@ -64,7 +64,7 @@ func _ready() -> void:
 		var sub := "%s, %s" % [str(info.get("company", "?")), Fmt.date(int(info.get("week", 0)))] if not info.is_empty() else ""
 		_item(right, n, "CONTINUE", sub, _on_continue)
 		n += 1
-	_item(right, n, "NEW COMPANY", "Pick a market, a founder and a seed", main.show_setup)
+	_item(right, n, "NEW COMPANY", "Market, founder, seed", main.show_setup)
 	n += 1
 	_item(right, n, "LOAD", "Three slots and the autosave", func() -> void: main.open_slots(false))
 	n += 1
@@ -79,9 +79,8 @@ func _ready() -> void:
 		record_line = "%s  /  %d WON  /  BEST ARR %s" % [founded, int(rec.wins), Fmt.money(float(rec.best_arr))]
 	right.add_child(UI.caps(record_line, 13, P.INK))
 	right.add_child(UI.gap(6))
-	var credits := UI.caps("V%s  /  GODOT 4.5.1  /  TYPE: ARCHIVO, SPACE GROTESK (OFL)  /  CODE MIT, ART CC BY 4.0" % T.GAME_VERSION, 11, P.INK_FAINT)
-	credits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(credits)
+	right.add_child(UI.caps("V%s  /  GODOT 4.5.1  /  CODE MIT, ART CC BY 4.0" % T.GAME_VERSION, 11, P.INK_FAINT))
+	right.add_child(UI.caps("TYPE: ARCHIVO AND SPACE GROTESK, SIL OPEN FONT LICENSE", 11, P.INK_FAINT))
 	if _first != null:
 		_first.grab_focus.call_deferred()
 

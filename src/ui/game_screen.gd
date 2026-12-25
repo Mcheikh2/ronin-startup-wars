@@ -21,6 +21,10 @@ const EventDeck := preload("res://src/sim/event_deck.gd")
 const TAB_NAMES := ["COMPANY", "PRODUCT", "TEAM", "MARKET", "MONEY", "OPS", "NEWS"]
 ## Width of the tab column; the office, numbers and work panel take the rest.
 const RIGHT_COLUMN := 610
+## While the clock runs fast, the weekly refresh rebuilds the open tab at most this often. A big
+## team tab costs tens of milliseconds to rebuild (see docs/PERFORMANCE.md); at four weeks a second
+## nobody reads it anyway. Paused, stepping, at normal speed or after a click it is rebuilt at once.
+const TAB_REBUILD_MSEC := 1000
 const PRESETS := [
 	["SHIP IT", [0.85, 0.05, 0.05, 0.05]],
 	["BALANCED", [0.6, 0.15, 0.15, 0.1]],
@@ -58,6 +62,8 @@ var _toast: PanelContainer
 var _toast_label: Label
 var _toast_time := 0.0
 var _card: CardOverlay
+var _tab_dirty := false
+var _tab_built_msec := -100000
 var _tutorial: Tutorial
 
 ## Controls the tutorial points at.
@@ -306,13 +312,18 @@ func _build_tabs() -> Control:
 
 # --- Updating ---------------------------------------------------------------------------------------
 
-func refresh() -> void:
+## Brings every part of the screen up to date. `from_clock` is the weekly refresh of a running clock,
+## which may leave the open tab for the next rebuild slot.
+func refresh(from_clock: bool = false) -> void:
 	if sim == null:
 		return
 	refresh_top()
 	_refresh_kpis()
 	_refresh_work()
-	_rebuild_tab()
+	if from_clock and not main.paused and main.speed > 1 and Time.get_ticks_msec() - _tab_built_msec < TAB_REBUILD_MSEC:
+		_tab_dirty = true
+	else:
+		_rebuild_tab()
 	office.render()
 	office.queue_redraw()
 	_ticker.queue_redraw()
@@ -407,6 +418,8 @@ func open_tab(k: int) -> void:
 
 
 func _rebuild_tab() -> void:
+	_tab_dirty = false
+	_tab_built_msec = Time.get_ticks_msec()
 	var keep := _tab_scroll.scroll_vertical
 	UI.clear(_tab_body)
 	match tab_index:
@@ -485,6 +498,8 @@ func toast(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _tab_dirty and (main.paused or main.speed <= 1 or Time.get_ticks_msec() - _tab_built_msec >= TAB_REBUILD_MSEC):
+		_rebuild_tab()
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		if _toast_time <= 0.0:

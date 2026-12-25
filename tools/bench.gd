@@ -1,0 +1,144 @@
+## Benchmarks, run from the project folder. Nothing is estimated: every number is measured here.
+##
+## The simulation's weekly tick, headless (bot decisions timed apart from the tick itself):
+##   godot --headless --path . -s res://tools/bench.gd -- --sim [--games=30]
+##
+## Frame time of the live game screen in a real window. A company of the tour seed is played to
+## week 170 (the tour's late company), then the clock runs at the fastest speed: every frame animates
+## the office, and four times a second a week passes and the screen is rebuilt. Vsync is off so the
+## numbers show the cost of a frame, not the monitor's refresh rate:
+##   godot --path . --resolution 1600x900 -s res://tools/bench.gd -- --frames [--seconds=12]
+extends SceneTree
+
+const T := preload("res://src/sim/tuning.gd")
+const CompanySim := preload("res://src/sim/company_sim.gd")
+const AutoPlayer := preload("res://src/sim/autoplayer.gd")
+const SaveCodec := preload("res://src/sim/save_codec.gd")
+const Main := preload("res://src/game/main.gd")
+const Tour := preload("res://src/game/tour.gd")
+
+const BENCH_DIR := "user://bench"
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.has("--frames"):
+		_frames.call_deferred(_arg(args, "--seconds=", 12))
+	else:
+		_sim(_arg(args, "--games=", 30))
+		quit(0)
+
+
+func _arg(args: PackedStringArray, prefix: String, fallback: int) -> int:
+	for a in args:
+		if a.begins_with(prefix):
+			return int(a.get_slice("=", 1))
+	return fallback
+
+
+static func _stats(values: PackedFloat64Array) -> Dictionary:
+	var sorted := values.duplicate()
+	sorted.sort()
+	var total := 0.0
+	for v in sorted:
+		total += v
+	var n := sorted.size()
+	return {
+		"n": n, "mean": total / maxf(1.0, n),
+		"p50": sorted[int(n * 0.50)], "p95": sorted[mini(n - 1, int(n * 0.95))],
+		"p99": sorted[mini(n - 1, int(n * 0.99))], "max": sorted[n - 1],
+	}
+
+
+func _sim(games: int) -> void:
+	var tick_us := PackedFloat64Array()
+	var bot_us := PackedFloat64Array()
+	var started := Time.get_ticks_usec()
+	for g in games:
+		var sim := CompanySim.new()
+		sim.new_game(5000 + g, g % 3, "Bench Co", g % T.TRAIT_COUNT)
+		var bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, 5000 + g)
+		var safety := 0
+		while sim.outcome == CompanySim.Outcome.NONE and sim.week < T.MAX_WEEKS and safety < T.MAX_WEEKS * 3:
+			safety += 1
+			var t0 := Time.get_ticks_usec()
+			var guard := 0
+			while sim.has_pending_card() and guard < 8:
+				sim.resolve_card(bot.choose(sim))
+				guard += 1
+			if sim.outcome != CompanySim.Outcome.NONE or sim.has_pending_card():
+				continue
+			bot.act(sim)
+			var t1 := Time.get_ticks_usec()
+			sim.tick()
+			var t2 := Time.get_ticks_usec()
+			bot_us.append(float(t1 - t0))
+			tick_us.append(float(t2 - t1))
+	var wall := float(Time.get_ticks_usec() - started) / 1.0e6
+	var tick := _stats(tick_us)
+	var dec := _stats(bot_us)
+	print("[bench] Godot %s, %s, %d games, %d simulated weeks in %.2f s" % [Engine.get_version_info()["string"], OS.get_processor_name(), games, int(tick["n"]), wall])
+	print("[bench] sim tick (one week)  mean %.1f us  p50 %.1f  p95 %.1f  p99 %.1f  max %.1f" % [tick["mean"], tick["p50"], tick["p95"], tick["p99"], tick["max"]])
+	print("[bench] bot decisions        mean %.1f us  p50 %.1f  p95 %.1f  p99 %.1f  max %.1f" % [dec["mean"], dec["p50"], dec["p95"], dec["p99"], dec["max"]])
+
+
+func _frames(seconds: int) -> void:
+	DirAccess.make_dir_recursive_absolute(BENCH_DIR + "/saves")
+	SaveCodec.save_dir = BENCH_DIR + "/saves"
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var main := Main.new()
+	main.settings.path = BENCH_DIR + "/settings.cfg"
+	main.records.path = BENCH_DIR + "/records.json"
+	main.settings.autosave = false
+	root.add_child(main)
+	var sim := CompanySim.new()
+	sim.new_game(Tour.SEED, Tour.MARKET, Tour.COMPANY, Tour.FOUNDER)
+	var bot := AutoPlayer.new(AutoPlayer.Policy.BALANCED, Tour.SEED)
+	while sim.week < Tour.LATE_WEEK and sim.outcome == CompanySim.Outcome.NONE:
+		bot.step(sim)
+	while sim.has_pending_card():
+		sim.resolve_card(bot.choose(sim))
+	main._begin(sim, false)
+	main.game().open_tab(2)
+	for i in 30:
+		await process_frame
+	main.set_speed(3)
+	var deltas := PackedFloat64Array()
+	var weeks_before := sim.week
+	var last := Time.get_ticks_usec()
+	var started := last
+	var held := ""
+	while Time.get_ticks_usec() - started < seconds * 1000000:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		deltas.append(float(now - last) / 1000.0)
+		last = now
+		# Cards stop the clock; answer them with the number keys, as the bot would, so it keeps running.
+		if not held.is_empty():
+			Input.action_release(held)
+			held = ""
+		elif main.sim != null and main.sim.has_pending_card():
+			held = "rsw_tab_%d" % (bot.choose(main.sim) + 1)
+			Input.action_press(held)
+		if main.sim == null or main.sim.outcome != CompanySim.Outcome.NONE:
+			break
+	var s := _stats(deltas)
+	var played := (main.sim.week if main.sim != null else weeks_before) - weeks_before
+	print("[bench] Godot %s, %s, renderer %s, window %s, vsync off" % [Engine.get_version_info()["string"], OS.get_processor_name(), RenderingServer.get_video_adapter_name(), str(DisplayServer.window_get_size())])
+	print("[bench] %d frames in %.1f s while %d weeks were played at the fastest speed (%d people in the office)" % [int(s["n"]), float(Time.get_ticks_usec() - started) / 1.0e6, played, main.sim.staff.count() if main.sim != null else 0])
+	print("[bench] frame time  mean %.2f ms  p50 %.2f  p95 %.2f  p99 %.2f  max %.2f  (mean %.0f fps)" % [s["mean"], s["p50"], s["p95"], s["p99"], s["max"], 1000.0 / maxf(0.001, float(s["mean"]))])
+	var over_60 := 0
+	var over_30 := 0
+	for d in deltas:
+		if d > 1000.0 / 60.0:
+			over_60 += 1
+		if d > 1000.0 / 30.0:
+			over_30 += 1
+	print("[bench] frames slower than 16.7 ms: %d; slower than 33.3 ms: %d" % [over_60, over_30])
+	main.audio.stop_all()
+	main.queue_free()
+	for i in 3:
+		await process_frame
+	await create_timer(0.25).timeout
+	quit(0)

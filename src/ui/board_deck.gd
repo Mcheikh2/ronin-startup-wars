@@ -221,9 +221,11 @@ class ShareBars extends Control:
 		var rows := T.SEG_COUNT
 		var label_w := 100.0
 		var pct_w := 64.0
-		var bar_h := clampf((size.y - legend_h - 16.0) / rows - 14.0, 14.0, 34.0)
+		# The rows share the height above the legend evenly; each bar sits in the middle of its row.
+		var pitch := (size.y - legend_h - 12.0) / rows
+		var bar_h := clampf(pitch - 18.0, 14.0, 40.0)
 		for s in rows:
-			var y := 4.0 + s * (bar_h + 14.0)
+			var y := s * pitch + (pitch - bar_h) * 0.5
 			draw_string(f, Vector2(0, y + bar_h * 0.5 + 5), str(T.SEG_NAMES[s]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, label_w, 12, P.INK)
 			var total := maxf(1.0, sim.tam[s])
 			draw_string(Fonts.num(), Vector2(label_w, y + bar_h * 0.5 + 7), Fmt.pct(sim.customers[s] / total, 1), HORIZONTAL_ALIGNMENT_RIGHT, pct_w - 10.0, 17, P.ORANGE_DARK)

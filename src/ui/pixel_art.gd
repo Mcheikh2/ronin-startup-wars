@@ -539,12 +539,15 @@ static func rack(img: Image, x: int, y: int, servers: int, frame_index: int, hot
 	var racks := clampi(int(ceil(servers / 24.0)), 1, 3)
 	for r in racks:
 		var rx := x - r * 14
-		rect(img, rx, y, 12, 26, INK)
-		frame(img, rx, y, 12, 26, INK_SOFT)
 		var lights := clampi(servers - r * 24, 0, 24)
+		# The cabinet is as tall as its servers need and stands on the floor line (y + 26).
+		var h := clampi(4 + int(ceil(lights / 3.0)) * 3, 8, 26)
+		var ry := y + 26 - h
+		rect(img, rx, ry, 12, h, INK)
+		frame(img, rx, ry, 12, h, INK_SOFT)
 		for k in lights:
 			var lx := rx + 2 + (k % 3) * 3
-			var ly := y + 2 + int(k / 3.0) * 3
+			var ly := ry + 2 + int(k / 3.0) * 3
 			var on := hash01(k + r * 31, frame_index) > 0.25
 			var c := GREEN_M
 			if alarm and frame_index % 2 == 0:
