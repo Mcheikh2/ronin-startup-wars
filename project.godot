@@ -25,6 +25,13 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor]
+
+; Import on one thread. With the default threaded import, Godot 4.5.1 crashed (exit 139) in 5 of 12
+; first headless imports of fresh clones when its editor documentation cache already existed (Godot had
+; run on the machine before); with this setting 0 of 12 crashed (VERIFICATION.md, "Wave 2 fixes").
+import/use_multiple_threads=false
+
 [gui]
 
 common/snap_controls_to_pixels=true

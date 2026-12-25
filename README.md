@@ -90,17 +90,18 @@ All eleven screenshots, with what each shows and the exact command, are listed i
 1. Install **Godot 4.5.1**, the standard build (the .NET build is not needed), from the
    [Godot 4.5.1 release](https://github.com/godotengine/godot/releases/tag/4.5.1-stable).
 2. Get this repository (clone it or download it as an archive).
-3. Import the project once, from the project folder:
+3. Import the project once, from the project folder, before the first launch or test run:
 
    ```sh
    godot --headless --path . --import
    ```
 
-   On the build machine (Windows 11, Godot 4.5.1) this first import sometimes crashes inside Godot:
-   7 of 20 first imports of fresh clones stopped, most of them silently while importing the first
-   font (exit code 139, "Segmentation fault" in Git Bash). Running the same command again finishes
-   the import, and the tests then pass. If the tests report that a font's `.fontdata` cannot be
-   opened, the import was cut short: run it again.
+   The project imports on one thread (`editor/import/use_multiple_threads=false` in `project.godot`).
+   With Godot's default threaded import, this first import crashed on the build machine (Windows 11,
+   Godot 4.5.1) in 5 of 12 fresh clones once Godot had run there before (exit code 139, some while
+   importing the first font); on one thread none of 12 crashed. See [VERIFICATION.md](VERIFICATION.md),
+   "Wave 2 fixes". Should an import still stop early, run the same command again: if the tests report
+   that a font's `.fontdata` cannot be opened, the import was cut short.
 
 `godot` stands for the Godot 4.5.1 executable on your system (on Windows, for example,
 `Godot_v4.5.1-stable_win64.exe`). Nothing else is needed: no accounts, no network, no other
@@ -173,7 +174,7 @@ The interface comes in three sizes, 80%, 90% and 100%; every screen is tested at
 ## Tests and tools
 
 ```sh
-godot --headless --path . --import                        # once, after cloning (again if it crashes, see Install)
+godot --headless --path . --import                        # once, after cloning (see Install)
 godot --headless --path . -s res://tests/run_tests.gd     # all tests; exit code 1 on any failure
 godot --headless --path . -s res://tests/run_tests.gd -- --only=test_save_load   # one suite
 GODOT=godot bash tools/lint.sh                            # every script with analyzer warnings as errors

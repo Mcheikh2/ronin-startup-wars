@@ -12,3 +12,7 @@ Thumbs.db
 /tests/tmp/
 # left behind if tools/lint.sh is interrupted
 /override.cfg
+# Godot runs through tools/godot-iso.sh keep editor settings, caches and user:// data here
+.godot-home/
+# wave-2 scratch: fresh clones of the import trials (tests/import_trials.sh)
+/.wave2/
