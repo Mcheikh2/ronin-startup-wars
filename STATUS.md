@@ -36,6 +36,11 @@ and found five defects, all fixed with a test each:
 - low: `tools/lint.sh` failed when scratch scripts sat under `captures/`; the README described
   `records.json` wrongly.
 
+It also found that the first headless import of a fresh clone crashes inside Godot 4.5.1 in about
+one clone in three on this machine (7 of 19, at the builder's commit too). A second run finishes the
+import and everything then passes. The cause is in the engine and was not found; the README now says
+to run the import again, and the CI workflow retries it.
+
 ## Evidence
 
 | What | Result | Where |
@@ -53,6 +58,8 @@ and found five defects, all fixed with a test each:
 
 - **No exported build.** Godot export templates are not installed on this machine, so no export was
   attempted. Run with `godot --path .`.
+- **First import can crash.** Run `godot --headless --path . --import` again if it stops with a
+  crash (exit code 139); see the README's install steps.
 - **Not played by a person.** All play so far was by tests, bots, the tour and the reviewer's
   scripted key and mouse input.
 - **Windows 11 only.** Linux and macOS have not been run.

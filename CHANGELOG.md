@@ -24,6 +24,12 @@ Fixes from the independent review of 2026-12-25 (`VERIFICATION.md`). The save fo
 - `tools/lint.sh` skips folders with a `.gdignore`, so scratch scripts no longer fail it.
 - README: `records.json` keeps totals and the last 30 results; the menu shows the totals.
 
+### Changed
+
+- README: the first `godot --headless --path . --import` of a fresh clone can crash inside Godot
+  4.5.1 (7 of 19 on the build machine); the install step says to run it again. The CI workflow
+  retries the import once.
+
 ### Added
 
 - Four tests for the fixes above (73 in all), and the reviewer's probes and capture scripts in

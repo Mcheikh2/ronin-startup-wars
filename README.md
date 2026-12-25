@@ -96,6 +96,12 @@ All eleven screenshots, with what each shows and the exact command, are listed i
    godot --headless --path . --import
    ```
 
+   On the build machine (Windows 11, Godot 4.5.1) this first import sometimes crashes inside Godot:
+   7 of 19 first imports of fresh clones stopped, most of them silently while importing the first
+   font (exit code 139, "Segmentation fault" in Git Bash). Running the same command again finishes
+   the import, and the tests then pass. If the tests report that a font's `.fontdata` cannot be
+   opened, the import was cut short: run it again.
+
 `godot` stands for the Godot 4.5.1 executable on your system (on Windows, for example,
 `Godot_v4.5.1-stable_win64.exe`). Nothing else is needed: no accounts, no network, no other
 packages. There are no prebuilt downloads; see [Known limitations](#known-limitations).
@@ -167,7 +173,7 @@ The interface comes in three sizes, 80%, 90% and 100%; every screen is tested at
 ## Tests and tools
 
 ```sh
-godot --headless --path . --import                        # once, after cloning
+godot --headless --path . --import                        # once, after cloning (again if it crashes, see Install)
 godot --headless --path . -s res://tests/run_tests.gd     # all tests; exit code 1 on any failure
 godot --headless --path . -s res://tests/run_tests.gd -- --only=test_save_load   # one suite
 GODOT=godot bash tools/lint.sh                            # every script with analyzer warnings as errors
