@@ -308,3 +308,57 @@ isolation helper, headless, in the foreground or one at a time inside the check 
 were background shell jobs that ended by themselves; none was left running. One stray call of
 `python` (the Windows Store stub, which waits for input) hung in a background task and was stopped by
 its task id. No process this agent did not start was touched.
+
+## Wave 2 fix verification (independent verifier, 2026-12-25)
+
+An agent that did not write the fixes (roles: software QA engineer, defensive security reviewer,
+release engineer) checked the wave-2 changes on 2026-12-25, 13:35 to 15:30 UTC, at commit `72bfb63`
+(`git log 65e7d91..72bfb63`: `3706bd0` the fix (one-thread import), `7b827f7` and `72bfb63` the records). Scratch went to the git-ignored `.wave2/verify/` and was deleted
+afterwards. Every Godot run went through the isolation helper (`$GODOT_ISO`), one at a time, headless except where a window is named; no Godot process of this run was left.
+
+**Verdict: fixed and verified.** The import on one thread held in every trial, and the release archive is the final commit. Nothing found that the wave-2 record overstates.
+
+### Tests
+
+| Command | Result |
+| --- | --- |
+| working copy: `bash "$GODOT_ISO" --headless --path . --import`, then `bash "$GODOT_ISO" --headless --path . -s res://tests/run_tests.gd` (output in `tests/last-run.txt`) | import exit 0 in 8107 ms, no error lines; tests exit 0: **73 passed, 0 failed, 1,177 checks, 39.2 s** |
+| `builds/ronin-startup-wars/ronin-startup-wars-source.zip` unzipped into an empty scratch folder (171 files), then the same two commands there with a new, empty Godot home | import exit 0 in 12,383 ms, no error lines; tests exit 0: **73 passed, 0 failed, 1,177 checks, 54.5 s** |
+
+The counts are the ones the fix agent recorded.
+
+### The first-import crash, measured again
+
+`tests/import_trials.sh` with `$GODOT_ISO` set: each run a fresh `git clone` of `72bfb63` and a fresh
+`RONIN_GODOT_HOME` for that run only, then `--headless --import` with a 300 s limit. The "used home"
+was made by the verifier: one import of a fresh clone into a new home, keeping what the fix agent kept
+(`editor_settings-4.5.tres`, `debug.keystore` and the 3,033,680-byte `editor_doc_cache-4.5.res`). One
+line per run in [`docs/import-trials-verify-w2-2026-12-25.txt`](docs/import-trials-verify-w2-2026-12-25.txt).
+
+| Condition | Command | Crashed | Import incomplete |
+| --- | --- | --- | --- |
+| as committed (one thread), empty home | `TRIALS_DIR=.wave2/verify/import-trials bash tests/import_trials.sh 4 verify-empty-home` | **0 of 4** | 0 |
+| as committed (one thread), used home | `... 4 verify-used-home --seed-home=<used home>` | **0 of 4** | 0 |
+| control: threads switched back on, used home | `... 6 control-threads-on --threads=on --seed-home=<used home>` | **3 of 6** (exit 139) | 2 (the third crash came after a complete import, on the way out) |
+
+The control shows that the crash condition is still there on this machine, and the committed setting
+avoided it in every run: 0 of 4 one-thread imports with the used home crashed (and 0 of 4 with an
+empty home), against 3 of 6 threaded imports with the same used home, in line with the fix agent's figures. That does not prove the crash cannot happen on
+one thread.
+
+### Release files (`../../builds/ronin-startup-wars/`)
+
+| Check | Result |
+| --- | --- |
+| `sha256sum -c SHA256SUMS.txt` | every file OK |
+| built from the latest commit | `BUILD.txt` names `72bfb63`, the final commit (committed at 13:18 UTC; the archives' entries carry that commit time). `git archive --format=zip --prefix=ronin-startup-wars/ HEAD`, made again, gives an archive byte-identical to the one in `builds/` |
+| licence files | `LICENSE`, `THIRD_PARTY_NOTICES.md`, `ASSETS_LICENSE.md` and `assets/ATTRIBUTION.md` inside the source archive (no executable: export templates are not installed, so no export was tried) |
+
+### This record
+
+The verifier's own changes (this section, `tests/last-run.txt`, the manifest and the files named
+above) are committed in one commit on top of `72bfb63`. It changes records only, no product code,
+test or asset (a script it adds is one of the verifier's probes, kept beside its output), so the
+release files stay those of `72bfb63`, which this section checked; the source archive in `builds/`
+is `git archive` of `72bfb63` and so does not contain this section. No release file was made again:
+a verifier does not change release files.

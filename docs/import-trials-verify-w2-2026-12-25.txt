@@ -1,0 +1,45 @@
+# First-import trials by the independent verifier of the wave-2 fixes, 2026-12-25
+# Each run: a fresh git clone and a fresh RONIN_GODOT_HOME (through the isolation helper, $GODOT_ISO), then
+# godot --headless --path . --import with a 300 s limit. Commands, from the repository root:
+#   TRIALS_DIR=.wave2/verify/import-trials bash tests/import_trials.sh 4 verify-empty-home
+#   TRIALS_DIR=.wave2/verify/import-trials bash tests/import_trials.sh 4 verify-used-home --seed-home=<used home>
+#   TRIALS_DIR=.wave2/verify/import-trials bash tests/import_trials.sh 6 control-threads-on --threads=on --seed-home=<used home>
+# <used home>: a new home after one import of a fresh clone, keeping what the fix agent kept:
+#   3662 ./appdata/Godot/editor_settings-4.5.tres
+#   2714 ./appdata/Godot/keystores/debug.keystore
+#   3033680 ./localappdata/Godot/editor_doc_cache-4.5.res
+
+import trials: verify-empty-home
+repository: ronin-startup-wars at 72bfb63; threads=as-is; seed home: none
+godot: 4.5.1.stable.official.f62fdbde1
+started: 2026-12-25 14:12:38 UTC
+run 01  exit   0     6.7 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 02  exit   0     7.5 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 03  exit   0    11.7 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 04  exit   0    12.9 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+summary: 0 of 4 runs crashed, 0 of 4 left the import incomplete, mean 9.7 s a run
+finished: 2026-12-25 14:13:43 UTC
+
+import trials: verify-used-home
+repository: ronin-startup-wars at 72bfb63; threads=as-is; seed home: .wave2/verify/seed-home
+godot: 4.5.1.stable.official.f62fdbde1
+started: 2026-12-25 14:13:44 UTC
+run 01  exit   0     8.7 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 02  exit   0    11.1 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 03  exit   0     8.8 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 04  exit   0     8.2 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+summary: 0 of 4 runs crashed, 0 of 4 left the import incomplete, mean 9.2 s a run
+finished: 2026-12-25 14:14:56 UTC
+
+import trials: control-threads-on
+repository: ronin-startup-wars at 72bfb63; threads=on; seed home: .wave2/verify/seed-home
+godot: 4.5.1.stable.official.f62fdbde1
+started: 2026-12-25 14:14:57 UTC
+run 01  exit   0     8.3 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 02  exit   0    10.2 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 03  exit 139     7.6 s  crash yes  import complete no   (sources 3, without .import 0, products 0/3, .tmp left 2, class cache yes, uid cache no)
+run 04  exit   0     7.2 s  crash no   import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 05  exit 139     4.8 s  crash yes  import complete yes  (sources 3, without .import 0, products 3/3, .tmp left 0, class cache yes, uid cache yes)
+run 06  exit 139     4.5 s  crash yes  import complete no   (sources 3, without .import 0, products 0/3, .tmp left 2, class cache yes, uid cache no)
+summary: 3 of 6 runs crashed, 2 of 6 left the import incomplete, mean 7.1 s a run
+finished: 2026-12-25 14:16:27 UTC
