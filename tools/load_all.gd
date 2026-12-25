@@ -29,5 +29,9 @@ func _scripts(dir_path: String) -> PackedStringArray:
 	for d in dir.get_directories():
 		if d.begins_with(".") or d == "tmp":
 			continue
+		# A folder with a .gdignore is not part of the project for Godot either (scratch copies
+		# and probes under captures/, for example), so its scripts are not the game's to lint.
+		if FileAccess.file_exists(dir_path.path_join(d).path_join(".gdignore")):
+			continue
 		out.append_array(_scripts(dir_path.path_join(d)))
 	return out

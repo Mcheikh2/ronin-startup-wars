@@ -149,7 +149,7 @@ macOS Godot uses `~/.local/share/godot/app_userdata/` and
 |---|---|
 | `settings.cfg` | Settings, written from the settings screen. `[audio]` master, music and sfx volume (0 to 1); `[display]` window_mode (0 windowed, 1 fullscreen, 2 exclusive fullscreen), resolution, ui_scale (0.8, 0.9 or 1.0); `[game]` tutorial and autosave (true or false). Out-of-range values are clamped when read. |
 | `saves/slot_1.json` to `slot_3.json`, `saves/autosave.json` | Saved companies: versioned JSON (format tag, version number, readable state and an exact copy of every number). The autosave is written every 13 weeks and whenever you leave a game, if autosave is on. |
-| `records.json` | The last 30 finished companies, shown on the main menu. |
+| `records.json` | Totals across every finished company (founded, won, best ARR, fastest win) and the last 30 results. The main menu shows companies founded, wins and best ARR; the per-company list is kept in the file but not shown in the game yet. |
 | `capture/` | Only used by the screenshot tour, so its runs never touch your own files. |
 
 The interface comes in three sizes, 80%, 90% and 100%; every screen is tested at each of them.
