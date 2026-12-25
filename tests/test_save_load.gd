@@ -129,6 +129,35 @@ func test_damaged_saves_are_refused_with_a_reason() -> void:
 	t.check(bool(SaveCodec.from_json(SaveCodec.to_json(sim))["ok"]), "the undamaged save still loads")
 
 
+## Added in review: values of the right kind but out of range passed the shape check and then
+## failed in play (a market number 99 gave 38 script errors in three weeks).
+func test_out_of_range_values_are_refused_with_a_reason() -> void:
+	var sim := _company(30)
+	var cases := {
+		"market_index": func(s: Dictionary) -> void: s["market_index"] = 99,
+		"office_tier": func(s: Dictionary) -> void: s["office_tier"] = -1,
+		"marketing_step": func(s: Dictionary) -> void: s["marketing_step"] = 2.5,
+		"price_step": func(s: Dictionary) -> void: (s["price_step"] as Array)[0] = 99,
+		"staff.traits": func(s: Dictionary) -> void: (s["staff"]["traits"] as Array)[0] = 99,
+		"campaign_ids": func(s: Dictionary) -> void:
+			s["campaign_ids"] = [99]
+			s["campaign_until"] = [400],
+		"unknown event card": func(s: Dictionary) -> void: s["pending_card"] = {"id": "no_such_card", "ctx": {}, "week": 3},
+		"choice that does not exist": func(s: Dictionary) -> void: s["scheduled"] = [{"due": 40, "id": "friday_push", "choice": 9, "block": 0, "ctx": {}}],
+		"hist_cust": func(s: Dictionary) -> void: s["hist_cust"] = [1.0],
+		"week": func(s: Dictionary) -> void: s["week"] = 999,
+		"split": func(s: Dictionary) -> void: s["split"] = [0.0, 0.0, 0.0, 0.0],
+		"founder": func(s: Dictionary) -> void: (s["staff"]["uids"] as Array)[0] = 77,
+	}
+	for field: String in cases.keys():
+		var data: Dictionary = JSON.parse_string(SaveCodec.to_json(sim))
+		(cases[field] as Callable).call(data["sim"])
+		var result := SaveCodec.from_json(JSON.stringify(data))
+		t.check(not bool(result["ok"]), "a save with a bad %s is refused" % field)
+		t.check(str(result.get("error", "")).contains(field), "and the reason names it: %s" % str(result.get("error", "")))
+	t.check(bool(SaveCodec.from_json(SaveCodec.to_json(sim))["ok"]), "the undamaged save still loads")
+
+
 func test_bad_files_are_refused() -> void:
 	var garbage := SaveCodec.from_json("this is not json {")
 	t.check(not bool(garbage["ok"]), "garbage is refused")

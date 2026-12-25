@@ -16,6 +16,7 @@ extends RefCounted
 
 const T := preload("res://src/sim/tuning.gd")
 const CompanySim := preload("res://src/sim/company_sim.gd")
+const EventDeck := preload("res://src/sim/event_deck.gd")
 
 const DEFAULT_SAVE_DIR := "user://saves"
 const SLOTS := ["slot_1", "slot_2", "slot_3", "autosave"]
@@ -107,7 +108,120 @@ static func shape_problem(state: Dictionary) -> String:
 	for key: String in want_rivals.keys():
 		if want_rivals[key] is Array and (rivals[key] as Array).size() != (want_rivals[key] as Array).size():
 			return "'rivals.%s' has the wrong length" % key
+	return range_problem(state)
+
+
+## "" when every value that picks from one of the game's fixed tables (market, office, prices,
+## traits, event cards...) is in range and the lists the screens walk are consistent; otherwise
+## what is wrong, in words. The shape check cannot see these: a market number 99 is the right kind
+## of value, but the company fails as soon as it plays a week (found in review, 2026-12-25).
+static func range_problem(state: Dictionary) -> String:
+	var single := {
+		"market_index": T.MARKETS.size(), "office_tier": T.OFFICES.size(),
+		"marketing_step": T.MARKETING_STEPS.size(), "crunch": T.CRUNCH_NAMES.size(),
+		"agent_tier": T.AGENT_SEAT_MONTH.size(), "server_plan": T.SERVER_PLAN_UTIL.size(),
+		"token_budget_step": T.TOKEN_BUDGET_STEPS.size(), "founder_trait": T.TRAIT_COUNT,
+		"outcome": CompanySim.OUTCOME_NAMES.size(), "rounds_done": T.ROUNDS.size() + 1,
+		"week": T.MAX_WEEKS + 1,
+	}
+	for key: String in single.keys():
+		if not _index_ok(state[key], int(single[key])):
+			return "'%s' is out of range" % key
+	var lists := {
+		"price_step": [state["price_step"], T.PRICE_STEPS.size()],
+		"campaign_ids": [state["campaign_ids"], T.CAMPAIGNS.size()],
+		"staff.traits": [state["staff"]["traits"], T.TRAIT_COUNT],
+		"staff.roles": [state["staff"]["roles"], T.ROLE_NAMES.size()],
+		"candidates.traits": [state["candidates"]["traits"], T.TRAIT_COUNT],
+		"candidates.roles": [state["candidates"]["roles"], T.ROLE_NAMES.size()],
+		"rivals.styles": [state["rivals"]["styles"], T.RIVAL_BLITZ + 1],
+	}
+	for key: String in lists.keys():
+		for v: Variant in (lists[key][0] as Array):
+			if not _index_ok(v, int(lists[key][1])):
+				return "'%s' holds a value out of range" % key
+	if (state["campaign_ids"] as Array).size() != (state["campaign_until"] as Array).size():
+		return "'campaign_until' does not match 'campaign_ids'"
+	var split_total := 0.0
+	for v: Variant in (state["split"] as Array):
+		if not _is_number(v) or float(v) < 0.0:
+			return "'split' holds a value out of range"
+		split_total += float(v)
+	if split_total <= 0.0:
+		return "'split' gives the engineers nothing to do"
+	var founder := false
+	for v: Variant in (state["staff"]["uids"] as Array):
+		if _is_number(v) and int(v) == 0:
+			founder = true
+	if not founder:
+		return "the founder is missing from 'staff'"
+	# The charts walk the history series together, one entry per week (customers and rivals per segment and rival).
+	var weeks := (state["hist_mrr"] as Array).size()
+	if weeks < 1:
+		return "'hist_mrr' is empty"
+	for key: String in ["hist_cash", "hist_costs", "hist_rep", "hist_debt", "hist_bugs", "hist_team", "hist_valuation"]:
+		if (state[key] as Array).size() != weeks:
+			return "'%s' does not match 'hist_mrr'" % key
+	if (state["hist_cust"] as Array).size() != weeks * T.SEG_COUNT:
+		return "'hist_cust' does not match 'hist_mrr'"
+	if (state["hist_rival"] as Array).size() != weeks * (state["rivals"]["names"] as Array).size():
+		return "'hist_rival' does not match 'hist_mrr'"
+	# Entries of the lists the simulation and the screens read field by field.
+	for key: String in ["news", "mods", "decisions", "scheduled", "card_queue"]:
+		var need: Array = {"news": ["week", "text", "kind"], "mods": ["kind", "amount", "until"],
+			"decisions": ["week", "id", "choice"], "scheduled": ["due", "id", "choice", "block", "ctx"],
+			"card_queue": ["id", "ctx", "week"]}[key]
+		for e: Variant in (state[key] as Array):
+			if typeof(e) != TYPE_DICTIONARY:
+				return "'%s' holds something that is not an entry" % key
+			for field: String in need:
+				if not (e as Dictionary).has(field):
+					return "an entry of '%s' has no '%s'" % [key, field]
+	var cards: Array = (state["card_queue"] as Array).duplicate()
+	if not (state["pending_card"] as Dictionary).is_empty():
+		cards.append(state["pending_card"])
+	for card: Variant in cards:
+		var problem := _card_problem(card as Dictionary, "a waiting card")
+		if not problem.is_empty():
+			return problem
+	for entry: Variant in (state["scheduled"] as Array):
+		var item: Dictionary = entry
+		var wrong := _card_problem(item, "a scheduled consequence")
+		if not wrong.is_empty():
+			return wrong
+		var choices: Array = EventDeck.get_def(str(item["id"]))["choices"]
+		if not _index_ok(item["choice"], choices.size()):
+			return "a scheduled consequence of '%s' names a choice that does not exist" % str(item["id"])
+		var later: Array = (choices[int(item["choice"])] as Dictionary).get("later", [])
+		if not _index_ok(item["block"], later.size()):
+			return "a scheduled consequence of '%s' names a follow-up that does not exist" % str(item["id"])
+	var last: Dictionary = state["last"]
+	for key: String in ["won", "lost", "churn"]:
+		if last.has(key) and (typeof(last[key]) != TYPE_ARRAY or (last[key] as Array).size() != T.SEG_COUNT):
+			return "'last.%s' is damaged" % key
+	if last.has("breakdown") and typeof(last["breakdown"]) != TYPE_DICTIONARY:
+		return "'last.breakdown' is damaged"
 	return ""
+
+
+static func _card_problem(card: Dictionary, what: String) -> String:
+	if not card.has("id") or EventDeck.get_def(str(card["id"])).is_empty():
+		return "%s refers to an unknown event card '%s'" % [what, str(card.get("id", ""))]
+	if typeof(card.get("ctx")) != TYPE_DICTIONARY:
+		return "%s has no context" % what
+	return ""
+
+
+static func _is_number(v: Variant) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+## A whole number from 0 to size - 1 (JSON gives it back as a float).
+static func _index_ok(v: Variant, size: int) -> bool:
+	if not _is_number(v):
+		return false
+	var f := float(v)
+	return f == floorf(f) and f >= 0.0 and f < float(size)
 
 
 static func _same_shape(got: Dictionary, want: Dictionary, where: String) -> String:
