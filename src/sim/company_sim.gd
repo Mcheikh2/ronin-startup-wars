@@ -140,10 +140,10 @@ var last: Dictionary = {}
 # Setup
 # ==================================================================================================
 
-func new_game(game_seed: int, market: int, name_of_company: String, trait_of_founder: int) -> void:
+func new_game(game_seed: int, market_choice: int, name_of_company: String, trait_of_founder: int) -> void:
 	seed_value = game_seed
 	rng.seed = game_seed
-	market_index = clampi(market, 0, T.MARKETS.size() - 1)
+	market_index = clampi(market_choice, 0, T.MARKETS.size() - 1)
 	var m: Dictionary = T.MARKETS[market_index]
 	company_name = name_of_company.strip_edges()
 	if company_name.is_empty():
@@ -465,10 +465,10 @@ func price_mult(s: int) -> float:
 # --- Servers and incidents ---------------------------------------------------------------------------
 
 func server_load() -> float:
-	var load := 0.0
+	var total_load := 0.0
 	for s in T.SEG_COUNT:
-		load += customers[s] * float(T.SEG_LOAD[s])
-	return load
+		total_load += customers[s] * float(T.SEG_LOAD[s])
+	return total_load
 
 
 func _servers_and_incidents() -> void:
@@ -702,17 +702,17 @@ func _people() -> void:
 			staff.morale[i] = minf(100.0, staff.morale[i] + 2.0)
 			i -= 1
 			continue
-		var tr := staff.traits[i]
+		var trait_id := staff.traits[i]
 		var bd := crunch_burn
 		if bd > 0.0:
-			bd *= float(T.TRAIT_BURN[tr])
-		if tr == T.Trait.NINE_TO_FIVER:
+			bd *= float(T.TRAIT_BURN[trait_id])
+		if trait_id == T.Trait.NINE_TO_FIVER:
 			bd = minf(bd, 0.0) - 0.5
 		bd -= relief
 		bd += pressure / 50.0
-		if tr == T.Trait.NIGHT_OWL:
+		if trait_id == T.Trait.NIGHT_OWL:
 			bd += 0.5
-		if tr == T.Trait.PERFECTIONIST and quality() < 50.0:
+		if trait_id == T.Trait.PERFECTIONIST and quality() < 50.0:
 			bd += 1.0
 		staff.burnout[i] = clampf(staff.burnout[i] + bd, 0.0, 100.0)
 		var target := 60.0 + office_morale + crunch_morale + vibe - 0.2 * staff.burnout[i] - pressure * 0.05
@@ -720,7 +720,7 @@ func _people() -> void:
 			target += 6.0
 		else:
 			target += clampf((staff.salary[i] / maxf(staff.expect[i], 1.0) - 1.0) * 80.0, -25.0, 10.0)
-		if mentors > 0 and tr != T.Trait.MENTOR:
+		if mentors > 0 and trait_id != T.Trait.MENTOR:
 			target += 2.0
 		staff.morale[i] = clampf(staff.morale[i] + (target - staff.morale[i]) * 0.15, 0.0, 100.0)
 		# Skill and pay expectations
@@ -1282,23 +1282,23 @@ func _pick_subject(kind: String) -> int:
 	for i in staff.count():
 		if staff.leave[i] > 0:
 			continue
-		var tr := staff.traits[i]
+		var trait_id := staff.traits[i]
 		var founder := staff.is_founder(i)
 		match kind:
 			"founder":
 				if founder:
 					return i
 			"cowboy":
-				if tr == T.Trait.COWBOY:
+				if trait_id == T.Trait.COWBOY:
 					options.append(i)
 			"night_owl":
-				if tr == T.Trait.NIGHT_OWL:
+				if trait_id == T.Trait.NIGHT_OWL:
 					options.append(i)
 			"perfectionist":
-				if tr == T.Trait.PERFECTIONIST:
+				if trait_id == T.Trait.PERFECTIONIST:
 					options.append(i)
 			"mentor":
-				if tr == T.Trait.MENTOR:
+				if trait_id == T.Trait.MENTOR:
 					options.append(i)
 			"junior":
 				if not founder and staff.roles[i] == T.ROLE_ENGINEER and staff.skill[i] < T.JUNIOR_SKILL:

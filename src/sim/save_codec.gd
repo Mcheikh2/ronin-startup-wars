@@ -13,12 +13,15 @@ extends RefCounted
 const T := preload("res://src/sim/tuning.gd")
 const CompanySim := preload("res://src/sim/company_sim.gd")
 
-const SAVE_DIR := "user://saves"
+const DEFAULT_SAVE_DIR := "user://saves"
 const SLOTS := ["slot_1", "slot_2", "slot_3", "autosave"]
+
+## Folder of the save slots. Tests point it somewhere else so they never touch a player's saves.
+static var save_dir := DEFAULT_SAVE_DIR
 
 
 static func slot_path(slot: String) -> String:
-	return "%s/%s.json" % [SAVE_DIR, slot]
+	return "%s/%s.json" % [save_dir, slot]
 
 
 static func to_json(sim: CompanySim) -> String:

@@ -25,10 +25,10 @@ func _rich_sim(game_seed: int = 21) -> CompanySim:
 	sim.debt = 30.0
 	sim.bugs = 12.0
 	sim.reputation = 55.0
-	for tr in T.TRAIT_COUNT:
+	for trait_id in T.TRAIT_COUNT:
 		var uid := sim.next_uid
 		sim.next_uid += 1
-		sim.staff.add(uid, "Person %d" % uid, T.ROLE_ENGINEER, tr, 0.6, 120000.0, uid)
+		sim.staff.add(uid, "Person %d" % uid, T.ROLE_ENGINEER, trait_id, 0.6, 120000.0, uid)
 	var junior := sim.staff.add(sim.next_uid, "Junior Person", T.ROLE_ENGINEER, T.Trait.NINE_TO_FIVER, 0.2, 80000.0, 7)
 	sim.next_uid += 1
 	sim.staff.burnout[junior] = 85.0

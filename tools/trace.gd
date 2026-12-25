@@ -18,7 +18,7 @@ func _initialize() -> void:
 		if arg.begins_with("--seed="):
 			game_seed = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--policy="):
-			policy = AutoPlayer.POLICY_NAMES.find(arg.get_slice("=", 1))
+			policy = AutoPlayer.POLICY_NAMES.find(arg.get_slice("=", 1)) as AutoPlayer.Policy
 		elif arg.begins_with("--market="):
 			market = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--every="):

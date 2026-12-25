@@ -1,0 +1,603 @@
+## Contents of the seven tabs. Each builder fills a VBox from the current company state; buttons
+## call CompanySim actions through screen.act(), which reports the reason when an action is refused.
+extends RefCounted
+
+const T := preload("res://src/sim/tuning.gd")
+const CompanySim := preload("res://src/sim/company_sim.gd")
+const Fmt := preload("res://src/sim/fmt.gd")
+const P := preload("res://src/ui/palette.gd")
+const Fonts := preload("res://src/ui/fonts.gd")
+const UI := preload("res://src/ui/ui.gd")
+const PX := preload("res://src/ui/pixel_art.gd")
+const Chart := preload("res://src/ui/chart.gd")
+
+const STYLE_NAMES := ["COPYCAT", "INCUMBENT", "BLITZ"]
+
+var screen  # GameScreen
+var sim: CompanySim
+var _armed_fire := -1
+var _armed_until := 0
+
+static var _portraits := {}
+
+
+# --- Shared pieces -----------------------------------------------------------------------------------
+
+func _section(box: VBoxContainer, title: String, note: String = "") -> void:
+	var h := UI.hbox(10)
+	var l := UI.label(title, Fonts.head(), 22, P.INK)
+	h.add_child(l)
+	if not note.is_empty():
+		var n := UI.caps(note, 11, P.INK_SOFT)
+		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(n)
+	box.add_child(h)
+	box.add_child(UI.block(P.INK, 0, 2))
+
+
+func _figures(box: Control, items: Array, value_size: int = 22) -> void:
+	var g := UI.grid(items.size(), 18, 4)
+	for it: Array in items:
+		var color: Color = it[2] if it.size() > 2 else P.INK
+		g.add_child(UI.figure(it[0], it[1], value_size, color))
+	box.add_child(g)
+
+
+func _meter_row(box: Control, caption: String, value01: float, text: String, color: Color = P.ORANGE) -> void:
+	var h := UI.hbox(10)
+	var c := UI.caps(caption, 11, P.INK)
+	c.custom_minimum_size.x = 130
+	h.add_child(c)
+	var m := UI.meter(value01, color, 14)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(m)
+	var t := UI.label(text, Fonts.num(), 15, P.INK)
+	t.custom_minimum_size.x = 150
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(t)
+	box.add_child(h)
+
+
+func _stepper(box: Control, caption: String, value_text: String, minus: Callable, plus: Callable, tip: String = "") -> void:
+	var h := UI.hbox(8)
+	var c := UI.caps(caption, 11, P.INK)
+	c.custom_minimum_size.x = 150
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(c)
+	h.add_child(UI.game_button("-", func() -> void: screen.act(minus), "ChipButton", 40))
+	var v := UI.label(value_text, Fonts.num(), 18, P.INK)
+	v.custom_minimum_size.x = 120
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	h.add_child(UI.game_button("+", func() -> void: screen.act(plus), "ChipButton", 40))
+	if not tip.is_empty():
+		var tl := UI.para(tip, 13, P.INK_SOFT)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(tl)
+	box.add_child(h)
+
+
+func _chips(box: Control, caption: String, labels: Array, selected: int, on_pick: Callable, tips: Array = []) -> void:
+	var h := UI.hbox(6)
+	var c := UI.caps(caption, 11, P.INK)
+	c.custom_minimum_size.x = 150
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(c)
+	for k in labels.size():
+		var b := UI.game_button(str(labels[k]), func() -> void: screen.act(on_pick.bind(k)), "ChipButton")
+		b.toggle_mode = true
+		b.set_pressed_no_signal(k == selected)
+		if k < tips.size():
+			b.tooltip_text = str(tips[k])
+		h.add_child(b)
+	box.add_child(h)
+
+
+func _line(box: Control, text: String, color: Color = P.INK_SOFT, font_size: int = 14) -> void:
+	box.add_child(UI.para(text, font_size, color))
+
+
+static func portrait(looks: int, role: int, trait_id: int, founder: bool) -> ImageTexture:
+	var key := "%d|%d|%d|%s" % [looks, role, trait_id, founder]
+	if not _portraits.has(key):
+		var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
+		img.fill(PX.BONE_D)
+		PX.blit(img, PX.person(looks, role, trait_id, founder, 0, false), 1, 1)
+		_portraits[key] = ImageTexture.create_from_image(img)
+	return _portraits[key]
+
+
+func _portrait_rect(looks: int, role: int, trait_id: int, founder: bool, px_size: int = 56) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = portrait(looks, role, trait_id, founder)
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.custom_minimum_size = Vector2(px_size, px_size)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return r
+
+
+func _role_color(role: int) -> Color:
+	match role:
+		T.ROLE_GROWTH:
+			return P.ORANGE_DARK
+		T.ROLE_SUPPORT:
+			return P.INK_SOFT
+	return P.GREEN
+
+
+func _price_step(seg: int, delta: int) -> void:
+	sim.set_price_step(seg, sim.price_step[seg] + delta)
+
+
+func _marketing_step(delta: int) -> void:
+	sim.set_marketing_step(sim.marketing_step + delta)
+
+
+func _seats_step(delta: int) -> void:
+	sim.set_agent_seats(sim.agent_seats + delta)
+
+
+# --- 1 Company --------------------------------------------------------------------------------------
+
+func company(box: VBoxContainer) -> void:
+	_section(box, "GOALS", "BEFORE THE END OF YEAR FIVE")
+	_meter_row(box, "ARR", sim.arr() / T.ARR_TARGET, "%s / %s" % [Fmt.money(sim.arr()), Fmt.money(T.ARR_TARGET)], P.ORANGE)
+	_meter_row(box, "YOUR STAKE", sim.stake_value() / T.EXIT_STAKE_TARGET, "%s / %s" % [Fmt.money(sim.stake_value()), Fmt.money(T.EXIT_STAKE_TARGET)], P.GREEN)
+	_meter_row(box, "TIME", float(sim.week) / T.MAX_WEEKS, "%s of Y5 W52" % Fmt.date(sim.week), P.INK)
+	_line(box, "Win by reaching %s in annual recurring revenue, or by selling the company when your own stake is worth %s. Cash below zero ends it." % [Fmt.money(T.ARR_TARGET), Fmt.money(T.EXIT_STAKE_TARGET)])
+
+	_section(box, "LAST WEEK'S MONEY")
+	var breakdown: Dictionary = sim.last.get("breakdown", sim.cost_breakdown())
+	var revenue: float = sim.last.get("revenue", sim.weekly_revenue())
+	var biggest := revenue
+	for v: float in breakdown.values():
+		biggest = maxf(biggest, v)
+	biggest = maxf(biggest, 1.0)
+	_money_bar(box, "REVENUE", revenue, revenue / biggest, P.GREEN)
+	for key: String in breakdown.keys():
+		var v: float = breakdown[key]
+		if v <= 0.5 and key == "Token overage":
+			continue
+		_money_bar(box, key.to_upper(), -v, v / biggest, P.ORANGE if key == "Token overage" else P.INK)
+	var net := revenue - float(sim.last.get("costs", sim.weekly_costs()))
+	var nl := UI.hbox(10)
+	nl.add_child(UI.caps("NET", 12, P.INK))
+	nl.add_child(UI.spacer())
+	nl.add_child(UI.num(("+" if net >= 0.0 else "") + Fmt.money(net), 22, P.GREEN if net >= 0.0 else P.ORANGE_DARK))
+	box.add_child(nl)
+
+	_section(box, "OFFICE", "%d OF %d DESKS USED" % [sim.headcount(), sim.desks()])
+	var cur: Dictionary = T.OFFICES[sim.office_tier]
+	_figures(box, [["NOW", str(cur["name"])], ["RENT / WEEK", Fmt.money(float(cur["rent"]))], ["DESKS", str(int(cur["desks"]))]], 18)
+	if sim.office_tier < T.OFFICES.size() - 1:
+		var nxt: Dictionary = T.OFFICES[sim.office_tier + 1]
+		var card := UI.panel("SoftPanel")
+		var v := UI.vbox(6)
+		card.add_child(v)
+		v.add_child(UI.caps("NEXT: " + str(nxt["name"]).to_upper(), 12, P.INK))
+		_figures(v, [["DESKS", str(int(nxt["desks"]))], ["RENT / WEEK", Fmt.money(float(nxt["rent"]))], ["FIT-OUT", Fmt.money(float(nxt["fitout"]))], ["MORALE", "%+d" % int(float(nxt["morale"]) - float(cur["morale"]))]], 18)
+		var why := sim.office_block_reason()
+		var b := UI.game_button("MOVE IN", func() -> void: screen.act(sim.upgrade_office, "cash"), "GreenButton")
+		b.disabled = not why.is_empty()
+		b.tooltip_text = why
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(b)
+		box.add_child(card)
+
+
+func _money_bar(box: Control, caption: String, amount: float, share: float, color: Color) -> void:
+	var h := UI.hbox(10)
+	var c := UI.caps(caption, 11, P.INK)
+	c.custom_minimum_size.x = 140
+	h.add_child(c)
+	var m := UI.meter(share, color, 10)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(m)
+	var t := UI.label(("+" if amount > 0.0 else "") + Fmt.money(amount), Fonts.num(), 15, P.INK)
+	t.custom_minimum_size.x = 100
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(t)
+	box.add_child(h)
+
+
+# --- 2 Product ---------------------------------------------------------------------------------------
+
+func product(box: VBoxContainer) -> void:
+	_section(box, "THE PRODUCT", "%s  %s" % [sim.product_name.to_upper(), sim.version_label().to_upper()])
+	var cap: float = sim.last.get("capacity", 0.0)
+	var made: float = sim.last.get("features_made", 0.0)
+	_figures(box, [["SHIPPED", "%d features" % int(sim.features)], ["READY", "%.1f" % sim.pending], ["BUILT / WEEK", "%.1f" % made], ["ENGINEERING", "%.1f pts" % cap]])
+	_section(box, "HEALTH")
+	_meter_row(box, "QUALITY", sim.quality() / 100.0, "%d / 100" % int(sim.quality()), P.GREEN)
+	_meter_row(box, "CODE HEALTH", sim.code_quality() / 100.0, "%d / 100" % int(sim.code_quality()), P.GREEN)
+	_meter_row(box, "OPEN BUGS", clampf(sim.bug_density(), 0.0, 1.0), "%d (%.2f per feature)" % [int(sim.bugs), sim.bug_density()], P.ORANGE)
+	_meter_row(box, "TECH DEBT", clampf(sim.debt_ratio(), 0.0, 1.0), "%d pts (ratio %.2f)" % [int(sim.debt), sim.debt_ratio()], P.INK)
+	var drag := 1.0 - sim.debt_velocity()
+	_line(box, "Debt makes every engineer %d%% slower and adds bugs and incidents. Cowboys and Autopilot agents write the most; perfectionists the least." % int(drag * 100.0))
+	_line(box, "Each open bug per feature adds churn: Indie %s, Teams %s, Enterprise %s per week." % [Fmt.pct(T.SEG_BUG_CHURN[0] * sim.bug_density(), 1), Fmt.pct(T.SEG_BUG_CHURN[1] * sim.bug_density(), 1), Fmt.pct(T.SEG_BUG_CHURN[2] * sim.bug_density(), 1)])
+
+	_section(box, "FIT WITH EACH SEGMENT", "SHIPPED FEATURES THEY EXPECT")
+	for s in T.SEG_COUNT:
+		var req: float = T.SEG_FEATURE_REQ[s]
+		var note := "%d / %d" % [int(sim.features), int(req)]
+		if sim.features < req * T.SEG_MIN_FIT:
+			note += "  (ignored below %d)" % int(req * T.SEG_MIN_FIT)
+		_meter_row(box, str(T.SEG_NAMES[s]).to_upper(), clampf(sim.features / req, 0.0, 1.0), note, P.SEGMENT[s])
+	_line(box, "Enterprise also wants growth people to sell, a reputation above 45, and ideally an audit (it happens through events).")
+
+	_section(box, "RELEASES")
+	_figures(box, [["LAUNCHES", str(sim.launches)], ["HYPE", "%d" % int(sim.hype)], ["LAST", Fmt.date(sim.last_launch_week) if sim.launched else "never"]])
+	var why := sim.can_launch()
+	var b := UI.game_button("LAUNCH %.1f FEATURES  (L)" % sim.pending, screen.do_launch, "PrimaryButton")
+	b.disabled = not why.is_empty()
+	b.tooltip_text = why
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(b)
+	if not why.is_empty():
+		_line(box, why, P.INK_SOFT)
+
+
+# --- 3 Team ------------------------------------------------------------------------------------------
+
+func team(box: VBoxContainer) -> void:
+	var payroll := sim.salaries_week()
+	var morale := sim.staff.average(sim.staff.morale)
+	var burn := sim.staff.average(sim.staff.burnout)
+	_section(box, "THE TEAM", "%d OF %d DESKS" % [sim.headcount(), sim.desks()])
+	_figures(box, [["PAYROLL / WEEK", Fmt.money(payroll)], ["MORALE", "%d" % int(morale), P.ORANGE_DARK if morale < 45.0 else P.INK], ["BURNOUT", "%d" % int(burn), P.ORANGE_DARK if burn > 60.0 else P.INK], ["LEFT SO FAR", str(sim.departures)]])
+	for i in sim.staff.count():
+		box.add_child(_person_row(i))
+
+	_section(box, "CANDIDATES", "NEW FACES EVERY %d WEEKS" % T.CANDIDATE_REFRESH_WEEKS)
+	var g := UI.grid(2, 8, 8)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for c in sim.candidates.count():
+		g.add_child(_candidate_card(c))
+	box.add_child(g)
+	if sim.candidates.count() == 0:
+		_line(box, "Nobody is waiting. Post a job ad, or wait for the next batch.")
+	var ad := UI.game_button("POST A JOB AD  (%s)" % Fmt.money(T.JOB_AD_COST), func() -> void: screen.act(sim.post_job_ad), "ChipButton")
+	ad.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(ad)
+
+
+func _person_row(i: int) -> Control:
+	var s := sim.staff
+	var founder := s.is_founder(i)
+	var card := UI.panel("SoftPanel")
+	var h := UI.hbox(12)
+	card.add_child(h)
+	h.add_child(_portrait_rect(s.looks[i], s.roles[i], s.traits[i], founder, 56))
+	var info := UI.vbox(2)
+	info.custom_minimum_size.x = 170
+	var title := UI.label(s.names[i], Fonts.head(), 18, P.INK)
+	title.clip_text = true
+	info.add_child(title)
+	var tags := UI.hbox(4)
+	tags.add_child(UI.tag("FOUNDER" if founder else str(T.ROLE_NAMES[s.roles[i]]).to_upper(), P.INK if founder else _role_color(s.roles[i])))
+	var trait_tag := UI.tag(str(T.TRAIT_NAMES[s.traits[i]]).to_upper(), P.BONE_DEEP, P.INK)
+	trait_tag.tooltip_text = str(T.TRAIT_BLURBS[s.traits[i]])
+	trait_tag.mouse_filter = Control.MOUSE_FILTER_STOP
+	tags.add_child(trait_tag)
+	info.add_child(tags)
+	var status := ""
+	if s.leave[i] > 0:
+		status = "On leave, %d wk" % s.leave[i]
+	elif s.agent[i] == 1:
+		status = "Supervising an AI agent"
+	elif not founder and s.tenure[i] < int(T.RAMP_WEEKS):
+		status = "Still ramping up"
+	if not status.is_empty():
+		info.add_child(UI.caps(status, 10, P.ORANGE_DARK))
+	h.add_child(info)
+	var bars := UI.vbox(3)
+	bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bars.add_child(_mini_meter("SKILL", s.skill[i], P.INK))
+	bars.add_child(_mini_meter("MORALE", s.morale[i] / 100.0, P.GREEN))
+	bars.add_child(_mini_meter("BURNOUT", s.burnout[i] / 100.0, P.ORANGE))
+	h.add_child(bars)
+	var right := UI.vbox(4)
+	right.custom_minimum_size.x = 150
+	if founder:
+		right.add_child(UI.caps("PAID IN EQUITY", 10, P.INK_SOFT))
+		right.add_child(UI.num(Fmt.pct(sim.ownership, 1), 16))
+	else:
+		right.add_child(UI.num("%s / yr" % Fmt.money(s.salary[i]), 15))
+		var gap := s.expect[i] - s.salary[i]
+		if gap > 500.0:
+			right.add_child(UI.caps("WANTS %s" % Fmt.money(s.expect[i]), 10, P.ORANGE_DARK))
+		var row := UI.hbox(4)
+		var raise := UI.game_button("RAISE", func() -> void: screen.act(sim.give_raise.bind(i)), "ChipButton")
+		raise.tooltip_text = "Pay +10% or what they expect, whichever is more"
+		row.add_child(raise)
+		var off := UI.game_button("REST", func() -> void: screen.act(sim.give_time_off.bind(i)), "ChipButton")
+		off.tooltip_text = "A week off: -15 burnout, no output this week"
+		off.disabled = s.leave[i] > 0
+		row.add_child(off)
+		right.add_child(row)
+		var armed := _armed_fire == s.uids[i] and Time.get_ticks_msec() < _armed_until
+		var fire := UI.game_button("CONFIRM: LET GO" if armed else "LET GO", _on_fire.bind(s.uids[i]), "ChipButton")
+		fire.tooltip_text = "Severance: %d weeks of salary. The team takes it badly." % int(T.SEVERANCE_WEEKS)
+		right.add_child(fire)
+	h.add_child(right)
+	return card
+
+
+func _on_fire(uid: int) -> void:
+	if _armed_fire == uid and Time.get_ticks_msec() < _armed_until:
+		_armed_fire = -1
+		var i := sim.staff.index_of(uid)
+		screen.act(sim.fire.bind(i))
+		return
+	_armed_fire = uid
+	_armed_until = Time.get_ticks_msec() + 4000
+	screen.refresh()
+
+
+func _mini_meter(caption: String, value01: float, color: Color) -> Control:
+	var h := UI.hbox(6)
+	var c := UI.caps(caption, 9, P.INK_SOFT)
+	c.custom_minimum_size.x = 58
+	h.add_child(c)
+	var m := UI.meter(value01, color, 8)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(m)
+	return h
+
+
+func _candidate_card(c: int) -> Control:
+	var s := sim.candidates
+	var card := UI.panel("Card")
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UI.vbox(4)
+	card.add_child(v)
+	var top := UI.hbox(10)
+	top.add_child(_portrait_rect(s.looks[c], s.roles[c], s.traits[c], false, 48))
+	var info := UI.vbox(2)
+	info.add_child(UI.label(s.names[c], Fonts.head(), 17, P.INK))
+	info.add_child(UI.caps("%s  /  %s" % [str(T.ROLE_NAMES[s.roles[c]]).to_upper(), str(T.TRAIT_NAMES[s.traits[c]]).to_upper()], 10, P.INK_SOFT))
+	top.add_child(info)
+	v.add_child(top)
+	v.add_child(UI.para(str(T.TRAIT_BLURBS[s.traits[c]]), 13, P.INK_SOFT))
+	v.add_child(_mini_meter("SKILL", s.skill[c], P.INK))
+	var fee := s.salary[c] / 52.0 * T.HIRE_FEE_WEEKS
+	var row := UI.hbox(8)
+	row.add_child(UI.num("%s / yr" % Fmt.money(s.salary[c]), 15))
+	row.add_child(UI.spacer())
+	var hire := UI.game_button("HIRE", func() -> void: screen.act(sim.hire.bind(c), "hire"), "GreenButton")
+	var why := ""
+	if sim.headcount() >= sim.desks():
+		why = "No free desk: move to a bigger office first"
+	elif sim.cash < fee:
+		why = "Not enough cash for the hiring fee"
+	hire.disabled = not why.is_empty()
+	hire.tooltip_text = why if not why.is_empty() else "Hiring fee %s, then salary weekly" % Fmt.money(fee)
+	row.add_child(hire)
+	v.add_child(row)
+	return card
+
+
+# --- 4 Market ----------------------------------------------------------------------------------------
+
+func market(box: VBoxContainer) -> void:
+	_section(box, "CUSTOMERS", "PER SEGMENT, THIS WEEK")
+	var won: PackedFloat64Array = sim.last.get("won", PackedFloat64Array([0.0, 0.0, 0.0]))
+	var lost: PackedFloat64Array = sim.last.get("lost", PackedFloat64Array([0.0, 0.0, 0.0]))
+	var g := UI.grid(6, 12, 6)
+	for head in ["SEGMENT", "CUSTOMERS", "WON / LOST", "CHURN / WK", "PRICE / MO", ""]:
+		g.add_child(UI.caps(head, 10, P.INK_SOFT))
+	for s in T.SEG_COUNT:
+		var name_box := UI.hbox(6)
+		name_box.add_child(UI.block(P.SEGMENT[s], 12, 12))
+		name_box.add_child(UI.label(str(T.SEG_NAMES[s]).to_upper(), Fonts.head(), 17, P.INK))
+		g.add_child(name_box)
+		g.add_child(UI.num(Fmt.count(sim.customers[s]), 18))
+		g.add_child(UI.label("+%s / -%s" % [Fmt.count(won[s]), Fmt.count(lost[s])], Fonts.num(), 14, P.INK_SOFT))
+		var churn := sim.churn_rate(s) if sim.launched else 0.0
+		g.add_child(UI.label(Fmt.pct(churn, 1), Fonts.num(), 15, P.ORANGE_DARK if churn > 0.03 else P.INK))
+		var price := sim.base_price[s] * sim.price_mult(s)
+		g.add_child(UI.label(Fmt.money(price), Fonts.num(), 15, P.INK))
+		var ph := UI.hbox(2)
+		ph.add_child(UI.game_button("-", func() -> void: screen.act(_price_step.bind(s, -1)), "ChipButton", 34))
+		ph.add_child(UI.game_button("+", func() -> void: screen.act(_price_step.bind(s, 1)), "ChipButton", 34))
+		g.add_child(ph)
+	box.add_child(g)
+	_line(box, "Higher prices bring revenue but fewer Indie buyers and more churn. Enterprise barely notices.")
+
+	_section(box, "MARKETING")
+	var spend: float = T.MARKETING_STEPS[sim.marketing_step]
+	_stepper(box, "WEEKLY BUDGET", Fmt.money(spend), _marketing_step.bind(-1), _marketing_step.bind(1), "Presence x%.2f with Indie buyers" % sim.marketing_presence(0))
+	_figures(box, [["REPUTATION", "%d" % int(sim.reputation)], ["HYPE", "%d" % int(sim.hype)], ["GROWTH PEOPLE", str(sim.staff.count_role(T.ROLE_GROWTH))]], 18)
+	for id in T.CAMPAIGNS.size():
+		box.add_child(_campaign_row(id))
+
+	_section(box, "RIVALS", "EACH RUNS ITS OWN COMPANY")
+	for k in sim.rivals.count():
+		box.add_child(_rival_card(k))
+
+
+func _campaign_row(id: int) -> Control:
+	var def: Dictionary = T.CAMPAIGNS[id]
+	var h := UI.hbox(10)
+	var name_box := UI.vbox(0)
+	name_box.custom_minimum_size.x = 200
+	name_box.add_child(UI.label(str(def["name"]).to_upper(), Fonts.head(), 16, P.INK))
+	var boost: Array = def["boost"]
+	name_box.add_child(UI.caps("%d WK  /  INDIE %+d%%  TEAMS %+d%%  ENT %+d%%" % [int(def["weeks"]), int(float(boost[0]) * 100.0), int(float(boost[1]) * 100.0), int(float(boost[2]) * 100.0)], 9, P.INK_SOFT))
+	h.add_child(name_box)
+	h.add_child(UI.spacer())
+	var idx := sim.campaign_ids.find(id)
+	if idx >= 0:
+		h.add_child(UI.tag("RUNNING, %d WK LEFT" % (sim.campaign_until[idx] - sim.week), P.GREEN))
+	else:
+		var why := sim.campaign_block_reason(id)
+		var b := UI.game_button("START  %s" % Fmt.money(float(def["cost"])), func() -> void: screen.act(sim.start_campaign.bind(id), "cash"), "ChipButton")
+		b.disabled = not why.is_empty()
+		b.tooltip_text = why
+		h.add_child(b)
+	return h
+
+
+func _rival_card(k: int) -> Control:
+	var r := sim.rivals
+	var card := UI.panel("SoftPanel")
+	var h := UI.hbox(14)
+	card.add_child(h)
+	var v := UI.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var top := UI.hbox(8)
+	top.add_child(UI.label(r.names[k].to_upper(), Fonts.head(), 18, P.INK if r.alive[k] == 1 else P.INK_FAINT))
+	top.add_child(UI.tag(STYLE_NAMES[clampi(r.styles[k], 0, 2)], P.ORANGE_DARK if r.styles[k] == T.RIVAL_BLITZ else P.INK))
+	if r.alive[k] == 0:
+		top.add_child(UI.tag("SHUT DOWN", P.INK_FAINT))
+	elif not r.is_in_market(k):
+		top.add_child(UI.tag("NOT IN THE MARKET YET", P.BONE_DEEP, P.INK))
+	v.add_child(top)
+	v.add_child(UI.para(r.taglines[k], 13, P.INK_SOFT))
+	h.add_child(v)
+	if r.alive[k] == 1:
+		var quality_label := "%d" % int(r.quality[k])
+		_figures(h, [["CUSTOMERS", Fmt.count(r.customers_of(k))], ["FEATURES", "%d" % int(r.features[k])], ["QUALITY", quality_label], ["CASH", Fmt.money(r.cash[k])]], 15)
+	return card
+
+
+# --- 5 Money -----------------------------------------------------------------------------------------
+
+func money(box: VBoxContainer) -> void:
+	_section(box, "MONEY")
+	var runway := sim.runway_weeks()
+	_figures(box, [["CASH", Fmt.money(sim.cash)], ["NET / WEEK", Fmt.money(sim.weekly_revenue() - sim.weekly_costs())], ["RUNWAY", "profitable" if runway >= 999.0 else "%d wk" % int(runway), P.ORANGE_DARK if runway < 12.0 else P.INK]])
+	var chart := Chart.new()
+	chart.custom_minimum_size = Vector2(0, 150)
+	var n := sim.hist_cash.size()
+	var from := maxi(0, n - 104)
+	chart.first_week = from
+	chart.set_data([sim.hist_cash.slice(from, n)], [P.INK], PackedStringArray(["Cash, last two years"]))
+	chart.fill_first = true
+	box.add_child(chart)
+
+	_section(box, "OWNERSHIP", "VALUATION %s" % Fmt.money(sim.valuation()))
+	var cap := CapBar.new()
+	cap.ownership = sim.ownership
+	cap.custom_minimum_size = Vector2(0, 34)
+	box.add_child(cap)
+	_figures(box, [["YOU OWN", Fmt.pct(sim.ownership, 1)], ["YOUR STAKE", Fmt.money(sim.stake_value())], ["GROWTH / QUARTER", Fmt.signed_pct(sim.growth_rate_q())], ["BOARD PRESSURE", "%d" % int(sim.pressure), P.ORANGE_DARK if sim.pressure > 60.0 else P.INK]], 18)
+	if not sim.investors.is_empty():
+		_line(box, "Investors: " + ", ".join(sim.investors))
+
+	var r := sim.next_round()
+	if r.is_empty():
+		_section(box, "FUNDING", "ALL ROUNDS RAISED")
+	else:
+		_section(box, "FUNDING", "NEXT: " + str(r["name"]).to_upper())
+		if sim.raising_weeks > 0:
+			_line(box, "Pitching: answers in %d week(s). A term sheet arrives as a card if investors bite." % sim.raising_weeks, P.INK, 15)
+		else:
+			var pre := sim.valuation()
+			var steps := PackedStringArray()
+			for d: float in T.DILUTION_STEPS:
+				steps.append("%d%%" % int(d * 100.0))
+			_line(box, "Selling more of the company raises more cash. Estimates at today's valuation:", P.INK, 14)
+			var g := UI.grid(T.DILUTION_STEPS.size(), 8, 6)
+			for k in T.DILUTION_STEPS.size():
+				var d: float = T.DILUTION_STEPS[k]
+				var amount := pre * d / (1.0 - d)
+				var why := sim.raise_block_reason()
+				var b := UI.game_button("SELL %d%%\n~%s" % [int(d * 100.0), Fmt.money(amount)], func() -> void: screen.act(sim.start_raise.bind(k)), "ChipButton")
+				b.disabled = not why.is_empty()
+				b.tooltip_text = why if not why.is_empty() else "Pitch for %d weeks; chance depends on valuation and the climate" % T.RAISE_WEEKS
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				g.add_child(b)
+			g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			box.add_child(g)
+			var why_all := sim.raise_block_reason()
+			if not why_all.is_empty():
+				_line(box, why_all, P.ORANGE_DARK)
+	_section(box, "SELL THE COMPANY")
+	if sim.shopping_weeks > 0:
+		_line(box, "Bankers are talking to buyers: %d week(s) left." % sim.shopping_weeks, P.INK, 15)
+	else:
+		var why := sim.shop_block_reason()
+		var b := UI.game_button("HIRE BANKERS  (%d WEEKS)" % T.SHOP_WEEKS, func() -> void: screen.act(sim.shop_company), "InkButton")
+		b.disabled = not why.is_empty()
+		b.tooltip_text = why
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		box.add_child(b)
+		_line(box, why if not why.is_empty() else "An offer arrives as a card. Sell when your %s stake clears %s to win." % [Fmt.pct(sim.ownership), Fmt.money(T.EXIT_STAKE_TARGET)])
+
+
+class CapBar extends Control:
+	var ownership := 1.0
+
+	func _draw() -> void:
+		var w := size.x * ownership
+		draw_rect(Rect2(0, 0, w, size.y), P.ORANGE)
+		draw_rect(Rect2(w, 0, size.x - w, size.y), P.GREEN)
+		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), P.INK, false, 2.0)
+		var f := Fonts.caps()
+		draw_string(f, Vector2(10, size.y * 0.5 + 5), "FOUNDER %s" % Fmt.pct(ownership, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, P.INK)
+		if ownership < 0.85:
+			draw_string(f, Vector2(w + 10, size.y * 0.5 + 5), "INVESTORS %s" % Fmt.pct(1.0 - ownership, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, P.BONE)
+
+
+# --- 6 Ops -------------------------------------------------------------------------------------------
+
+func ops(box: VBoxContainer) -> void:
+	_section(box, "SERVERS", "THEY SCALE WITH CUSTOMERS")
+	_figures(box, [["SERVERS", str(sim.servers)], ["COST / WEEK", Fmt.money(sim.server_cost_week())], ["INCIDENTS SO FAR", str(sim.incidents_total)]])
+	_chips(box, "PLAN", ["LEAN", "BALANCED", "SAFE"], sim.server_plan, sim.set_server_plan, ["Run servers hot: cheapest, overloads under hype", "Room to breathe", "Plenty of headroom: most expensive, fewest overloads"])
+	_meter_row(box, "UTILISATION", clampf(sim.utilization, 0.0, 1.0), Fmt.pct(sim.utilization), P.ORANGE if sim.utilization > 0.85 else P.INK)
+	_meter_row(box, "OPS COVERAGE", clampf(sim.ops_coverage, 0.0, 1.0), Fmt.pct(minf(sim.ops_coverage, 9.99)), P.GREEN)
+	_meter_row(box, "INCIDENT RISK", clampf(sim.incident_chance / 0.3, 0.0, 1.0), "%s / week" % Fmt.pct(sim.incident_chance, 1), P.ORANGE)
+	_line(box, "Operations time in the split and firefighters lower the risk. Debt, bugs, hot servers and Autopilot agents raise it.")
+
+	_section(box, "AI AGENTS", "SEATS FOR YOUR ENGINEERS")
+	var tips := []
+	for k in 3:
+		tips.append("%s a seat per month, +%d%% output, %dM tokens a week" % [Fmt.money(T.AGENT_SEAT_MONTH[k]), int(T.AGENT_BOOST[k] * 100.0), int(T.AGENT_TOKENS_WEEK[k])])
+	_chips(box, "AUTONOMY", ["ASSIST", "PAIR", "AUTOPILOT"], sim.agent_tier, sim.set_agent_tier, tips)
+	if sim.has_mod("agent_cap"):
+		_line(box, "Production keys taken away: agents stay in Assist for %d more week(s)." % sim.mod_weeks_left("agent_cap"), P.ORANGE_DARK)
+	var engineers := sim.staff.count_role(T.ROLE_ENGINEER)
+	_stepper(box, "SEATS", "%d" % sim.agent_seats, _seats_step.bind(-1), _seats_step.bind(1), "%d engineers can supervise one each" % engineers)
+	var budget_labels := []
+	for m: float in T.TOKEN_BUDGET_STEPS:
+		budget_labels.append("%dM" % int(m))
+	_chips(box, "TOKENS / MONTH", budget_labels, sim.token_budget_step, sim.set_token_budget_step)
+	var budget := sim.token_budget()
+	_meter_row(box, "USED THIS MONTH", clampf(sim.tokens_used / maxf(budget, 0.001), 0.0, 1.0) if budget > 0.0 else (1.0 if sim.tokens_used > 0.0 else 0.0), "%.1fM of %dM" % [sim.tokens_used, int(budget)], P.ORANGE)
+	var auto := CheckBox.new()
+	auto.text = "Auto top-up at %dx the price when the budget runs out" % int(T.TOKEN_OVERAGE_MULT)
+	auto.focus_mode = Control.FOCUS_NONE
+	auto.button_pressed = sim.auto_topup
+	auto.toggled.connect(func(on: bool) -> void: screen.act(sim.set_auto_topup.bind(on)))
+	box.add_child(auto)
+	_figures(box, [["AGENTS COST / WEEK", Fmt.money(sim.agent_cost_week())], ["WORKING", "yes" if sim.agents_working() else "no", P.INK if sim.agents_working() else P.ORANGE_DARK], ["CHAOS / SEAT", Fmt.pct(T.AGENT_CHAOS[sim.effective_agent_tier()], 1)]], 16)
+	_line(box, "Agents add output to the engineer who supervises them, spend tokens, write more debt at higher autonomy, and now and then do something nobody asked for.")
+
+
+# --- 7 News ------------------------------------------------------------------------------------------
+
+func news(box: VBoxContainer) -> void:
+	_section(box, "THE STANDUP ARCHIVE", "%d HEADLINES, %d DECISIONS" % [sim.news.size(), sim.decisions.size()])
+	var shown := 0
+	for i in range(sim.news.size() - 1, -1, -1):
+		var item: Dictionary = sim.news[i]
+		var h := UI.hbox(10)
+		var d := UI.caps(Fmt.date(int(item["week"])), 11, P.INK_SOFT)
+		d.custom_minimum_size.x = 64
+		h.add_child(d)
+		var kind := str(item["kind"])
+		var t := UI.tag(str(P.KIND_LABELS.get(kind, kind.to_upper())), P.KIND_COLORS.get(kind, P.INK), P.BONE if P.KIND_COLORS.get(kind, P.INK) != P.ORANGE else P.INK, 10)
+		t.custom_minimum_size.x = 96
+		h.add_child(t)
+		var l := UI.para(str(item["text"]), 14, P.INK, Fonts.body_medium())
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		box.add_child(h)
+		shown += 1
+		if shown >= 80:
+			break

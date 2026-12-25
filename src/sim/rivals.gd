@@ -152,10 +152,10 @@ func tick(rng: RandomNumberGenerator, week: int, your_features: float, you_launc
 			marketing[k] = 4000.0 + 0.06 * revenue
 		else:
 			marketing[k] = clampf(cash[k] * 0.005, 2000.0, 15000.0) * (1.0 + aggression[k])
-		var load := 0.0
+		var total_load := 0.0
 		for s in T.SEG_COUNT:
-			load += customers[k * T.SEG_COUNT + s] * float(T.SEG_LOAD[s])
-		var burn := burn_base[k] * (1.0 + load / 3000.0) + marketing[k]
+			total_load += customers[k * T.SEG_COUNT + s] * float(T.SEG_LOAD[s])
+		var burn := burn_base[k] * (1.0 + total_load / 3000.0) + marketing[k]
 		cash[k] += revenue - burn
 		# Churn of their own customers
 		for s in T.SEG_COUNT:

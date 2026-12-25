@@ -58,7 +58,7 @@ func act(sim: CompanySim) -> void:
 func _act_planned(sim: CompanySim) -> void:
 	var aggressive := policy == Policy.AGGRESSIVE
 	var frugal := policy == Policy.FRUGAL
-	_set_split(sim, aggressive)
+	_set_split(sim)
 	_maybe_launch(sim, aggressive, frugal)
 	_people_care(sim, aggressive, frugal)
 	_hire_or_grow(sim, aggressive, frugal)
@@ -82,7 +82,7 @@ func _survive(sim: CompanySim) -> void:
 		_do(sim.fire(newest))
 
 
-func _set_split(sim: CompanySim, aggressive: bool) -> void:
+func _set_split(sim: CompanySim) -> void:
 	if not sim.launched:
 		sim.set_split(PackedFloat64Array([0.85, 0.05, 0.05, 0.05]))
 		return
@@ -199,11 +199,11 @@ func _spend(sim: CompanySim, aggressive: bool, frugal: bool) -> void:
 	var target := sim.weekly_revenue() * share
 	if sim.runway_weeks() < 16.0:
 		target *= 0.3
-	var step := 0
+	var mk_step := 0
 	for i in T.MARKETING_STEPS.size():
 		if float(T.MARKETING_STEPS[i]) <= target:
-			step = i
-	sim.set_marketing_step(step)
+			mk_step = i
+	sim.set_marketing_step(mk_step)
 	sim.set_server_plan(0 if aggressive else (2 if frugal else 1))
 	if sim.cash > 200000.0 and sim.runway_weeks() > 40.0 and sim.week % 13 == 0:
 		var pick := 2 if sim.staff.count_role(T.ROLE_GROWTH) >= 1 else 1
@@ -225,12 +225,12 @@ func _agents(sim: CompanySim, aggressive: bool, frugal: bool) -> void:
 	sim.set_agent_tier(tier)
 	sim.set_agent_seats(seats)
 	var monthly: float = float(T.AGENT_TOKENS_WEEK[tier]) * seats * 4.0 * 1.15
-	var step := T.TOKEN_BUDGET_STEPS.size() - 1
+	var budget_step := T.TOKEN_BUDGET_STEPS.size() - 1
 	for i in T.TOKEN_BUDGET_STEPS.size():
 		if float(T.TOKEN_BUDGET_STEPS[i]) >= monthly:
-			step = i
+			budget_step = i
 			break
-	sim.set_token_budget_step(step)
+	sim.set_token_budget_step(budget_step)
 	sim.set_auto_topup(aggressive)
 
 
