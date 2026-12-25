@@ -27,7 +27,7 @@ Fixes from the independent review of 2026-12-25 (`VERIFICATION.md`). The save fo
 ### Changed
 
 - README: the first `godot --headless --path . --import` of a fresh clone can crash inside Godot
-  4.5.1 (7 of 19 on the build machine); the install step says to run it again. The CI workflow
+  4.5.1 (7 of 20 on the build machine); the install step says to run it again. The CI workflow
   retries the import once.
 
 ### Added

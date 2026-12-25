@@ -72,7 +72,7 @@
   ],
   "known_limitations": [
     "No exported builds: Godot export templates are not installed on the build machine, so no export was attempted; the game runs from source with Godot 4.5.1",
-    "The first 'godot --headless --path . --import' of a fresh clone sometimes crashes inside Godot 4.5.1 (7 of 19 on the build machine), often before the fonts are imported; running it again finishes the import (README, Install)",
+    "The first 'godot --headless --path . --import' of a fresh clone sometimes crashes inside Godot 4.5.1 (7 of 20 on the build machine), often before the fonts are imported; running it again finishes the import (README, Install)",
     "Interface sizes only 80, 90 and 100%: the screens are laid out for a 1600 x 900 canvas",
     "At the two fast clock speeds with a big team, the open Team or News tab is rebuilt once a second, which gave one long frame of roughly 90 to 240 ms per second in the benchmark runs",
     "English only",
@@ -254,7 +254,7 @@
     "by": "verify agent, wave 1",
     "date": "2026-12-25",
     "open_issues": [
-      "medium: the first headless import of a fresh clone crashes inside Godot 4.5.1 about one time in three on the build machine (7 of 19, the builder's commit too); a second run finishes it; documented in the README, retried in CI; cause not found",
+      "medium: the first headless import of a fresh clone crashes inside Godot 4.5.1 about one time in three on the build machine (7 of 20, the builder's commit too); a second run finishes it; documented in the README, retried in CI; cause not found",
       "medium: no exported build; export templates are not installed, so the game runs from source only",
       "medium: not played by a person; all play was by tests, bots, the screenshot tour and the reviewer's scripted key and mouse input",
       "low: only Windows 11 was run; Linux, macOS and the CI workflow are untested",

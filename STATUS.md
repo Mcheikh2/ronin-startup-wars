@@ -37,7 +37,7 @@ and found five defects, all fixed with a test each:
   `records.json` wrongly.
 
 It also found that the first headless import of a fresh clone crashes inside Godot 4.5.1 in about
-one clone in three on this machine (7 of 19, at the builder's commit too). A second run finishes the
+one clone in three on this machine (7 of 20, at the builder's commit too). A second run finishes the
 import and everything then passes. The cause is in the engine and was not found; the README now says
 to run the import again, and the CI workflow retries it.
 

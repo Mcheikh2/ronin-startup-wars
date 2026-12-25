@@ -97,7 +97,7 @@ All eleven screenshots, with what each shows and the exact command, are listed i
    ```
 
    On the build machine (Windows 11, Godot 4.5.1) this first import sometimes crashes inside Godot:
-   7 of 19 first imports of fresh clones stopped, most of them silently while importing the first
+   7 of 20 first imports of fresh clones stopped, most of them silently while importing the first
    font (exit code 139, "Segmentation fault" in Git Bash). Running the same command again finishes
    the import, and the tests then pass. If the tests report that a font's `.fontdata` cannot be
    opened, the import was cut short: run it again.

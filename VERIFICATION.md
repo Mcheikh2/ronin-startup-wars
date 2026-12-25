@@ -43,23 +43,24 @@ A fresh clone was made inside the git-ignored `captures/` folder and the README'
 
 ### The first import crashes about one time in three
 
-At the end of the review the same newcomer steps were repeated on a fresh clone of the final commit
-(b4462ff): the import **crashed** (exit code 139, "Segmentation fault" from Git Bash, after about 9 s),
+At the end of the review the same newcomer steps were repeated on a fresh clone of b4462ff, then the
+last commit: the import **crashed** (exit code 139, "Segmentation fault" from Git Bash, after about 9 s),
 and the tests then failed (72 passed, 1 failed: `test_menu_setup_and_tutorial` reported that the two
 fonts' `.fontdata` files could not be opened). Running the import a second time in the same clone
 finished it (exit 0, both `.fontdata` files present) and the tests passed (73 passed, 0 failed).
 
 | Trial (each a fresh clone, first import) | Crashed |
 |---|---|
-| final commit, 4 clones | 2 |
+| b4462ff, 4 clones | 2 |
 | builder's commit 4ef619b, 4 clones (plus the first clone of section 1, which did not crash) | 1 of 5 |
-| final commit, 10 clones, alternated with the next row | 4 |
-| final commit, 10 clones, with `override.cfg` setting `editor/import/use_multiple_threads=false` | 4 |
-| final commit, 6 clones, with `--verbose` | 0 |
+| b4462ff, 10 clones, alternated with the next row | 4 |
+| b4462ff, 10 clones, with `override.cfg` setting `editor/import/use_multiple_threads=false` | 4 |
+| b4462ff, 6 clones, with `--verbose` | 0 |
+| 1e5877c (differs from b4462ff only in documents and the CI workflow), 1 clone, at the very end | 0 |
 | a bare project holding only the two font files, 10 tries | 0 |
 | a bare project holding the two fonts and the project's committed `.ttf.import` files, 10 tries | 4 (after the fonts were written, at shutdown) |
 
-Without `--verbose` or `override.cfg`, 7 of 19 first imports of the real project crashed, most of them
+Without `--verbose` or `override.cfg`, 7 of 20 first imports of the real project crashed, most of them
 silently while importing `Archivo-Variable.ttf`. Godot printed nothing there; the crashes that came
 at the end of a run instead (one with the real project, all four in the bare project) printed
 "CrashHandlerException: Program crashed with signal 11" with no usable backtrace (the release build
@@ -196,7 +197,7 @@ errors), and `review-playtest-90-percent.png`, `review-playtest-bankrupt.png` (f
 | 3abbee3, 0269342 | D5. CONTINUE on a damaged or newer autosave did nothing at all. | low | it opens the load screen with the reason; test `test_continue_with_a_damaged_autosave_says_why`; seen in a window |
 | b90177d | D3. A company that reached week 260 got "Y6 W01" and "VOL. 6" on its final edition, "Y6 W01 STILL HERE AFTER FIVE YEARS" on its road, and a "Y6" chart tick. | low | dates capped at Y5 W52; test `test_dates_stay_inside_the_five_years`; seen in a window |
 | 70a1334 | D4. `tools/lint.sh` failed in any working copy with scratch scripts under `captures/`. README said the menu shows "the last 30 finished companies"; it shows totals. | low | lint skips folders with a `.gdignore`; README corrected |
-| "Review: README and CI handle the import crash" | The first import can crash inside Godot (section 1). Not a defect of the game's code, so not fixed, but the README did not warn about it. | medium | README "Install" and "Tests and tools" say to run it again; the CI workflow retries it once |
+| 1e5877c | The first import can crash inside Godot (section 1). Not a defect of the game's code, so not fixed, but the README did not warn about it. | medium | README "Install" and "Tests and tools" say to run it again; the CI workflow retries it once |
 
 Final runs on the fixed code:
 
@@ -205,12 +206,13 @@ Final runs on the fixed code:
 | `"$GODOT" --headless --path . -s res://tests/run_tests.gd > tests/last-run.txt` | **73 passed, 0 failed, 1,177 checks, 22.5 s, exit 0**; no engine errors or warnings in the log |
 | `GODOT="$GODOT" bash tools/lint.sh` | 52 scripts loaded, 0 failed, exit 0 |
 | a fresh clone of b4462ff: import, tests, lint | import crashed (see section 1); tests 72 passed, 1 failed (fonts not imported); lint 52 loaded, 0 failed. Import run again: exit 0; tests **73 passed, 0 failed, 1,177 checks, exit 0** |
+| a fresh clone of 1e5877c: import, tests, lint | import exit 0 at the first try, both `.fontdata` files written; tests **73 passed, 0 failed, 1,177 checks, 22.7 s, exit 0**; lint 52 loaded, 0 failed |
 
 ## 6. Open issues
 
 | Severity | Issue |
 |---|---|
-| medium | The first `godot --headless --path . --import` of a fresh clone crashes inside Godot 4.5.1 about one time in three on this machine (7 of 19), at the builder's commit too, often before the fonts are imported; a second run finishes it. Cause not found (engine-side; it needs the project's committed font `.import` files to happen). Documented in the README; CI retries. |
+| medium | The first `godot --headless --path . --import` of a fresh clone crashes inside Godot 4.5.1 about one time in three on this machine (7 of 20), at the builder's commit too, often before the fonts are imported; a second run finishes it. Cause not found (engine-side; it needs the project's committed font `.import` files to happen). Documented in the README; CI retries. |
 | medium | No exported build: export templates are not installed, so nothing was exported; the game runs from source only. |
 | medium | Not played by a person: all play was by tests, bots, the tour and the reviewer's scripted input. |
 | low | Only Windows 11 was run; Linux and macOS are untested, and the CI workflow has never run. |

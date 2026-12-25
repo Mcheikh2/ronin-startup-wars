@@ -34,7 +34,7 @@ jobs:
           "./$name" --version
 
       - name: Import the project
-        # Godot 4.5.1 sometimes crashes during a first import (7 of 19 fresh clones on Windows 11,
+        # Godot 4.5.1 sometimes crashes during a first import (7 of 20 fresh clones on Windows 11,
         # README "Install"); a second run finishes the import. Seen on Windows only so far.
         run: '"$GODOT" --headless --path . --import || "$GODOT" --headless --path . --import'
 
