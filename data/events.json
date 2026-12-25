@@ -1,0 +1,626 @@
+{
+  "format": "ronin-startup-wars-events",
+  "version": 1,
+  "events": [
+    {
+      "id": "agent_db_rewrite", "kind": "chaos", "featured": true, "weight": 5, "cooldown": 52,
+      "requires": {"launched": true, "agents_min_tier": 1, "subject": "engineer"},
+      "headline": "AGENT REWRITES THE ENTIRE DATABASE LAYER OVERNIGHT. NOBODY ASKED IT TO.",
+      "deck": "The pull request is 41,000 lines long, the tests are green and the commit message just says 'improvements'. {name} would like to know who approved it. Nobody did. It approved itself.",
+      "choices": [
+        {"label": "Roll everything back", "hint": "Lose most of a week",
+         "now": {"velocity": [-0.4, 1]}, "later": []},
+        {"label": "Merge it. Green is green.", "hint": "Could go either way",
+         "now": {}, "later": [{"delay": [2, 5], "outcomes": [
+           {"p": 0.45, "effects": {"debt_pct": -0.4, "reputation": 2}, "headline": "THE AGENT'S DATABASE REWRITE IS... FASTER? ENGINEERS UNSETTLED"},
+           {"p": 0.55, "effects": {"incident": 3, "debt_pct": 0.25}, "headline": "REMEMBER THE AGENT'S DATABASE REWRITE? IT REMEMBERS YOU"}]}]},
+        {"label": "Take away its production keys", "hint": "Agents stay in Assist mode for 16 weeks",
+         "now": {"agent_cap": 16, "reputation": 1}, "later": []}
+      ]
+    },
+    {
+      "id": "friday_push", "kind": "people", "featured": true, "weight": 6, "cooldown": 30,
+      "requires": {"launched": true, "subject": "cowboy"},
+      "headline": "{name} PUSHES STRAIGHT TO PRODUCTION AT 4:55 ON A FRIDAY",
+      "deck": "The commit message reads 'small fix'. The diff is not small. {name} is already on a train with no signal, and the deploy dashboard has started making a noise nobody has heard before.",
+      "choices": [
+        {"label": "Revert it now and cancel the weekend", "hint": "Tired team",
+         "now": {"burnout_all": 6, "morale_all": -3, "velocity": [-0.15, 1]}, "later": []},
+        {"label": "Leave it. It is probably fine.", "hint": "Probably",
+         "now": {}, "later": [{"delay": [1, 2], "outcomes": [
+           {"p": 0.55, "effects": {"incident": 2}, "headline": "THE FRIDAY FIX WAS NOT FINE"},
+           {"p": 0.45, "effects": {"features": 2.0, "morale_subject": 6}, "headline": "THE FRIDAY FIX WAS, IMPROBABLY, FINE"}]}]},
+        {"label": "Freeze deploys: two reviewers per change", "hint": "Slower for 12 weeks, safer",
+         "now": {"freeze": 12, "morale_subject": -8}, "later": []}
+      ]
+    },
+    {
+      "id": "blockchain", "kind": "money", "featured": true, "weight": 5, "cooldown": 999, "once": true,
+      "requires": {"raised": true, "launched": true},
+      "headline": "BOARD MEMBER ASKS IF WE HAVE 'CONSIDERED THE BLOCKCHAIN'",
+      "deck": "{investor} read an article on the plane. Every product needs a ledger now, apparently, including ours. The question was phrased as a question, but only just.",
+      "choices": [
+        {"label": "Build 'Ledger Mode' to keep the peace", "hint": "Four slow weeks",
+         "now": {"velocity": [-0.3, 4], "pressure": -15}, "later": [{"delay": [8, 14], "outcomes": [
+           {"p": 0.6, "effects": {"reputation": -3, "hype": 6}, "headline": "LEDGER MODE HAS 11 USERS, NINE OF THEM INVESTORS"},
+           {"p": 0.4, "effects": {"hype": 14}, "headline": "LEDGER MODE TRENDS FOR A DAY FOR REASONS NOBODY CAN EXPLAIN"}]}]},
+        {"label": "Explain, kindly, that it is a database", "hint": "The board will remember",
+         "now": {"pressure": 12}, "later": [{"delay": [10, 20], "outcomes": [
+           {"p": 0.5, "effects": {"valuation": [-0.1, 26]}, "headline": "{investor} 'NOT CONVINCED' BY LEADERSHIP'S VISION"},
+           {"p": 0.5, "effects": {}, "headline": "THE BLOCKCHAIN QUESTION IS QUIETLY FORGOTTEN"}]}]},
+        {"label": "Put the word in the pitch deck. Only the deck.", "hint": "Cheap, until someone asks",
+         "now": {"pressure": -8}, "later": [{"delay": [6, 16], "outcomes": [
+           {"p": 0.55, "effects": {"valuation": [0.08, 20]}, "headline": "INVESTORS WARM TO OUR 'DISTRIBUTED' NARRATIVE"},
+           {"p": 0.45, "effects": {"reputation": -5}, "headline": "JOURNALIST ASKS WHAT THE BLOCKCHAIN ACTUALLY DOES. SILENCE."}]}]}
+      ]
+    },
+    {
+      "id": "extension_bug", "kind": "product", "featured": true, "weight": 5, "cooldown": 40,
+      "requires": {"launched": true, "min_customers": 20},
+      "headline": "'CRITICAL BUG' TRACED TO CUSTOMER'S OWN BROWSER EXTENSION",
+      "deck": "A customer filed eleven tickets in capital letters. Two engineers lost two days. The culprit: a coupon-finder extension that rewrites every button on the page, including all of ours.",
+      "choices": [
+        {"label": "Help them anyway, with patience", "hint": "Good karma, lost time",
+         "now": {"velocity": [-0.1, 1], "reputation": 2, "morale_all": -1}, "later": []},
+        {"label": "Send a polite screenshot of the extension", "hint": "They may take it badly",
+         "now": {}, "later": [{"delay": [1, 2], "outcomes": [
+           {"p": 0.6, "effects": {"reputation": 1}, "headline": "CUSTOMER REPLIES 'OH.' ELEVEN TICKETS CLOSED"},
+           {"p": 0.4, "effects": {"customers_pct": -0.01, "reputation": -1}, "headline": "CUSTOMER CANCELS 'ON PRINCIPLE', KEEPS THE EXTENSION"}]}]},
+        {"label": "Detect 200 extensions and warn users", "hint": "Two slow weeks, some new debt",
+         "now": {"velocity": [-0.25, 2], "debt": 3}, "later": [{"delay": [6, 10], "outcomes": [
+           {"p": 1.0, "effects": {"bugs_pct": -0.15, "reputation": 3}, "headline": "OUR 'IT IS YOUR EXTENSION' BANNER BECOMES A SUPPORT LEGEND"}]}]}
+      ]
+    },
+    {
+      "id": "token_burn", "kind": "chaos", "featured": true, "weight": 6, "cooldown": 20,
+      "requires": {"agents_min_tier": 0, "token_budget": true},
+      "headline": "CODING AGENT SPENDS THE MONTH'S TOKEN BUDGET ASKING ITSELF IF IT IS SURE",
+      "deck": "A self-review loop ran all weekend: 'Let me double-check that.' Nine thousand times. The token budget is gone. The code it was checking is one CSS colour, and it is still the wrong orange.",
+      "choices": [
+        {"label": "Top up the budget today", "hint": "Pay for a second month",
+         "now": {"tokens_all": true, "token_topup": true}, "later": []},
+        {"label": "Go manual until the month resets", "hint": "Agents idle",
+         "now": {"tokens_all": true, "morale_all": -2}, "later": []},
+        {"label": "Install hard caps and alerts", "hint": "One slow week; no repeat for 26 weeks",
+         "now": {"tokens_all": true, "agent_guard": 26, "velocity": [-0.1, 1]}, "later": []}
+      ]
+    },
+    {
+      "id": "junior_feature", "kind": "people", "featured": true, "weight": 5, "cooldown": 999, "once": true,
+      "requires": {"launched": true, "subject": "junior"},
+      "headline": "JUNIOR'S WRONG BRANCH BECOMES OUR MOST LOVED FEATURE",
+      "deck": "{name} meant to fix a typo. Instead, three weeks of half-finished experiments shipped by accident, and customers are writing poems about it. Nobody, including {name}, knows exactly how it works.",
+      "choices": [
+        {"label": "Ship it and credit {name} loudly", "hint": "A star is born",
+         "now": {"features": 6, "hype": 12, "skill_subject": 0.08, "morale_subject": 15, "morale_all": 3, "debt": 4}, "later": []},
+        {"label": "Rebuild it properly first", "hint": "Slower, cleaner",
+         "now": {"velocity": [-0.2, 2], "morale_subject": -4}, "later": [{"delay": [3, 4], "outcomes": [
+           {"p": 1.0, "effects": {"features": 7, "hype": 6}, "headline": "THE 'ACCIDENTAL' FEATURE RETURNS, NOW WITH TESTS"}]}]},
+        {"label": "Say it was on the roadmap all along", "hint": "{name} will know",
+         "now": {"features": 6, "hype": 8, "debt": 4, "morale_subject": -15}, "later": [{"delay": [6, 12], "outcomes": [
+           {"p": 0.5, "effects": {"quit_subject": true}, "headline": "{name} LEAVES AND TAKES THE ONLY COPY OF HOW IT WORKS"},
+           {"p": 0.5, "effects": {"morale_subject": -5}, "headline": "{name} STARTS A BLOG ABOUT 'CREDIT'"}]}]}
+      ]
+    },
+    {
+      "id": "front_page", "kind": "market", "weight": 5, "cooldown": 30,
+      "requires": {"launched": true, "subject": "founder"},
+      "headline": "WE ARE ON THE FRONT PAGE OF THE FORUM EVERY DEVELOPER PRETENDS NOT TO READ",
+      "deck": "Top comment: 'I could build this in a weekend.' Second comment: 'Then why haven't you?' Sign-ups are climbing and so is the server graph.",
+      "choices": [
+        {"label": "Answer every comment personally", "hint": "Founder burnout",
+         "now": {"hype": 18, "burnout_subject": 12}, "later": []},
+        {"label": "Switch on the waiting-room queue", "hint": "Less hype, no meltdown",
+         "now": {"hype": 12, "overload_guard": 3}, "later": []},
+        {"label": "Ride it out", "hint": "Hope the servers hold",
+         "now": {"hype": 16}, "later": [{"delay": [1, 1], "outcomes": [
+           {"p": 0.4, "effects": {"incident": 2}, "headline": "THE FORUM HUG OF DEATH ARRIVES ON SCHEDULE"},
+           {"p": 0.6, "effects": {}, "headline": "SERVERS HOLD; ONE ENGINEER CRIES, HAPPILY"}]}]}
+      ]
+    },
+    {
+      "id": "cloud_price", "kind": "money", "weight": 4, "cooldown": 80,
+      "requires": {"launched": true, "min_customers": 50},
+      "headline": "CLOUD PROVIDER RAISES PRICES 18% AND CALLS IT 'VALUE ALIGNMENT'",
+      "deck": "The email has a cheerful illustration of a cloud. The invoice does not.",
+      "choices": [
+        {"label": "Pay it", "hint": "Servers cost 18% more for a year",
+         "now": {"server_cost": [0.18, 52]}, "later": []},
+        {"label": "Spend a month migrating to a cheaper host", "hint": "Slow month, cheaper after",
+         "now": {"velocity": [-0.25, 4], "server_cost": [-0.1, 52]}, "later": [{"delay": [2, 4], "outcomes": [
+           {"p": 0.3, "effects": {"incident": 2}, "headline": "MIGRATION GOES 'MOSTLY' TO PLAN"},
+           {"p": 0.7, "effects": {}, "headline": "MIGRATION DONE; THE OLD INVOICE IS FRAMED IN THE KITCHEN"}]}]},
+        {"label": "Sign a two-year commitment", "hint": "Half a week of costs now",
+         "now": {"server_cost": [0.05, 104], "cash_burn": -0.5}, "later": []}
+      ]
+    },
+    {
+      "id": "poach", "kind": "rival", "weight": 4, "cooldown": 26,
+      "requires": {"subject": "best_engineer", "rival_alive": true, "min_team": 3},
+      "headline": "{rival} OFFERS {name} 40% MORE TO JUMP SHIP",
+      "deck": "The offer came with a hoodie and a handwritten note. {name} has not decided. {name} is wearing the hoodie.",
+      "choices": [
+        {"label": "Match it", "hint": "Salary +40%",
+         "now": {"salary_subject": 1.4, "morale_subject": 10}, "later": []},
+        {"label": "Counter with a better title", "hint": "Cheap, uncertain",
+         "now": {"morale_subject": 4}, "later": [{"delay": [4, 10], "outcomes": [
+           {"p": 0.4, "effects": {"quit_subject": true, "rival_boost": 0.2}, "headline": "{name} JOINS {rival} AFTER ALL"},
+           {"p": 0.6, "effects": {"morale_subject": 6}, "headline": "{name} STAYS AND IS NOW 'PRINCIPAL WIZARD'"}]}]},
+        {"label": "Wish them luck", "hint": "They leave today",
+         "now": {"quit_subject": true, "rival_boost": 0.25, "morale_all": -4}, "later": []}
+      ]
+    },
+    {
+      "id": "burnout_warning", "kind": "people", "weight": 7, "cooldown": 10,
+      "requires": {"subject": "burned_out"},
+      "headline": "{name} HAS STARTED TALKING TO THE COFFEE MACHINE",
+      "deck": "It is not a long conversation. Mostly sighing. The coffee machine, to its credit, listens.",
+      "choices": [
+        {"label": "Send {name} on two weeks' leave", "hint": "Two weeks without them",
+         "now": {"leave_subject": 2, "burnout_subject": -40, "morale_subject": 8}, "later": []},
+        {"label": "Promise it calms down after the launch", "hint": "It never does",
+         "now": {}, "later": [{"delay": [3, 6], "outcomes": [
+           {"p": 0.5, "effects": {"quit_subject": true, "morale_all": -5}, "headline": "{name} QUITS IN A ONE-LINE COMMIT MESSAGE"},
+           {"p": 0.5, "effects": {"burnout_subject": 15}, "headline": "{name} IS STILL HERE. BARELY."}]}]},
+        {"label": "No-meeting week for everyone", "hint": "Slower week, calmer team",
+         "now": {"burnout_all": -10, "velocity": [-0.1, 1]}, "later": []}
+      ]
+    },
+    {
+      "id": "keynote", "kind": "market", "weight": 3, "cooldown": 52,
+      "requires": {"launched": true, "min_reputation": 30, "subject": "founder"},
+      "headline": "CONFERENCE INVITES OUR FOUNDER TO GIVE A KEYNOTE",
+      "deck": "Forty minutes, a stage, a clicker that only goes backwards. The organisers say 'be inspiring' and 'no selling'.",
+      "choices": [
+        {"label": "Accept and write a proper talk", "hint": "Two weeks of founder time",
+         "now": {"velocity": [-0.12, 2], "reputation": 5, "hype": 8}, "later": []},
+        {"label": "Decline politely", "hint": "Nothing happens",
+         "now": {}, "later": []},
+        {"label": "Accept and improvise on stage", "hint": "High variance",
+         "now": {}, "later": [{"delay": [2, 2], "outcomes": [
+           {"p": 0.5, "effects": {"reputation": 9, "hype": 12}, "headline": "FOUNDER'S IMPROVISED KEYNOTE CALLED 'UNHINGED, BRILLIANT'"},
+           {"p": 0.5, "effects": {"reputation": -4}, "headline": "FOUNDER'S IMPROVISED KEYNOTE CALLED 'UNHINGED'"}]}]}
+      ]
+    },
+    {
+      "id": "security_report", "kind": "product", "weight": 4, "cooldown": 40,
+      "requires": {"launched": true, "min_customers": 30},
+      "headline": "SECURITY RESEARCHER FINDS A HOLE. WANTS A BOUNTY, NOT A FIGHT.",
+      "deck": "The report is polite, precise and slightly terrifying. It includes a proof of concept and a cat photo.",
+      "choices": [
+        {"label": "Pay the bounty and publish the write-up", "hint": "$8k, trust earned",
+         "now": {"cash": -8000, "reputation": 4, "velocity": [-0.1, 1]}, "later": []},
+        {"label": "Fix it quietly", "hint": "Maybe nobody hears",
+         "now": {"velocity": [-0.1, 1]}, "later": [{"delay": [4, 12], "outcomes": [
+           {"p": 0.35, "effects": {"reputation": -8}, "headline": "RESEARCHER BLOGS: 'THEY FIXED IT, THEN GHOSTED ME'"},
+           {"p": 0.65, "effects": {}, "headline": "THE QUIET FIX STAYS QUIET"}]}]},
+        {"label": "Send a legal letter", "hint": "Never a good look",
+         "now": {}, "later": [{"delay": [2, 6], "outcomes": [
+           {"p": 0.8, "effects": {"reputation": -14, "hype": 6}, "headline": "OUR LEGAL LETTER IS NOW THE MOST SHARED THING WE HAVE EVER MADE"},
+           {"p": 0.2, "effects": {"reputation": -4}, "headline": "RESEARCHER SHRUGS, FILES OUR LETTER UNDER 'FUNNY'"}]}]}
+      ]
+    },
+    {
+      "id": "enterprise_sso", "kind": "market", "weight": 4, "cooldown": 52,
+      "requires": {"launched": true, "min_features": 30},
+      "headline": "A BANK WANTS US, IF WE BUILD SSO, AUDIT LOGS AND A 90-PAGE QUESTIONNAIRE",
+      "deck": "Question 47 asks for our disaster recovery plan. Question 48 asks for our disaster recovery plan's disaster recovery plan.",
+      "choices": [
+        {"label": "Build all of it", "hint": "Three slow weeks",
+         "now": {"velocity": [-0.35, 3], "soc2": true}, "later": [{"delay": [4, 6], "outcomes": [
+           {"p": 1.0, "effects": {"customers_add": [2, 2]}, "headline": "THE BANK SIGNS. LEGAL ASKS FOR ONE MORE FORM."}]}]},
+        {"label": "Decline: not that kind of company yet", "hint": "Nothing happens",
+         "now": {}, "later": []},
+        {"label": "Promise it for next quarter", "hint": "They will check",
+         "now": {}, "later": [{"delay": [12, 16], "outcomes": [
+           {"p": 0.5, "effects": {"reputation": -5}, "headline": "THE BANK NOTICES IT IS NOW NEXT QUARTER"},
+           {"p": 0.5, "effects": {"customers_add": [2, 1]}, "headline": "THE BANK SIGNS ANYWAY, OUT OF EXHAUSTION"}]}]}
+      ]
+    },
+    {
+      "id": "coffee_machine", "kind": "absurd", "weight": 3, "cooldown": 52,
+      "requires": {"min_team": 3},
+      "headline": "OFFICE COFFEE MACHINE DIES. PRODUCTIVITY ENTERS MOURNING.",
+      "deck": "It made one last noise, like a sigh, and then a smell, like a decision. A small memorial has appeared on the counter.",
+      "choices": [
+        {"label": "Buy the absurd espresso machine", "hint": "$4k",
+         "now": {"cash": -4000, "morale_all": 6}, "later": []},
+        {"label": "Kettle and instant, like our ancestors", "hint": "Grumbling",
+         "now": {"morale_all": -5}, "later": []},
+        {"label": "Let the team expense the cafe downstairs", "hint": "Small cost, long walks",
+         "now": {"cash_burn": -0.05, "morale_all": 3, "velocity": [-0.03, 4]}, "later": []}
+      ]
+    },
+    {
+      "id": "rewrite_wish", "kind": "product", "weight": 4, "cooldown": 52,
+      "requires": {"subject": "engineer", "min_debt_ratio": 0.2, "launched": true},
+      "headline": "{name} WANTS TO REWRITE THE BACKEND IN A FASHIONABLE LANGUAGE",
+      "deck": "The proposal has benchmarks, a mascot and the phrase 'it will pay for itself'. It is the third proposal this year.",
+      "choices": [
+        {"label": "Fine, but only the billing service", "hint": "A month at a slower pace",
+         "now": {"velocity": [-0.15, 4], "debt_pct": -0.15, "morale_subject": 8}, "later": []},
+        {"label": "The whole backend. Go.", "hint": "Two slow months, then we see",
+         "now": {"velocity": [-0.5, 8], "morale_subject": 15}, "later": [{"delay": [8, 10], "outcomes": [
+           {"p": 0.6, "effects": {"debt_pct": -0.6, "bugs_pct": -0.3}, "headline": "THE REWRITE SHIPS AND IS BETTER. {name} IS INSUFFERABLE."},
+           {"p": 0.4, "effects": {"debt_pct": 0.2, "incident": 2}, "headline": "THE REWRITE SHIPS. SO DO FORTY NEW BUGS."}]}]},
+        {"label": "No.", "hint": "{name} sulks",
+         "now": {"morale_subject": -10}, "later": []}
+      ]
+    },
+    {
+      "id": "viral_mockery", "kind": "market", "weight": 4, "cooldown": 40,
+      "requires": {"launched": true, "min_customers": 40},
+      "headline": "VIRAL POST MOCKS OUR ONBOARDING: '14 STEPS TO SAY HELLO'",
+      "deck": "Step 9 is 'verify your email again'. Step 12 is 'tell us about your team (optional, mandatory)'.",
+      "choices": [
+        {"label": "Fix onboarding this week", "hint": "One slow week",
+         "now": {"velocity": [-0.2, 1], "reputation": 2}, "later": [{"delay": [2, 3], "outcomes": [
+           {"p": 1.0, "effects": {"hype": 8}, "headline": "OUR NEW ONBOARDING GETS ITS OWN VIRAL POST. A NICE ONE."}]}]},
+        {"label": "Reply with a joke", "hint": "Comedy is hard",
+         "now": {}, "later": [{"delay": [1, 1], "outcomes": [
+           {"p": 0.5, "effects": {"hype": 14, "reputation": 2}, "headline": "THE JOKE LANDS"},
+           {"p": 0.5, "effects": {"reputation": -5}, "headline": "THE JOKE DOES NOT LAND"}]}]},
+        {"label": "Ignore it", "hint": "A small dent",
+         "now": {"reputation": -2}, "later": []}
+      ]
+    },
+    {
+      "id": "recession", "kind": "macro", "weight": 2, "cooldown": 104,
+      "requires": {"min_week": 30},
+      "headline": "ECONOMISTS USE THE WORD 'SOFTENING' 31 TIMES IN ONE REPORT",
+      "deck": "Funds are 'pausing new commitments'. Customers are 'reviewing vendors'. Somebody's cousin says it is fine.",
+      "choices": [
+        {"label": "Batten down: halve the marketing budget", "hint": "Longer runway",
+         "now": {"climate": -0.45, "marketing_mult": 0.5, "morale_all": -2}, "later": []},
+        {"label": "Stay the course", "hint": "Keep spending",
+         "now": {"climate": -0.45}, "later": []},
+        {"label": "Tell the team the truth over pizza", "hint": "$800",
+         "now": {"climate": -0.45, "cash": -800, "morale_all": 3}, "later": []}
+      ]
+    },
+    {
+      "id": "hot_market", "kind": "macro", "weight": 2, "cooldown": 104,
+      "requires": {"min_week": 20},
+      "headline": "INVESTORS DISCOVER OUR CATEGORY; EVERY FUND WANTS 'EXPOSURE'",
+      "deck": "Three partners have asked for 'a quick coffee'. One of them has already written a thread about us. We have not met.",
+      "choices": [
+        {"label": "Take every meeting", "hint": "Founder time",
+         "now": {"climate": 0.4, "velocity": [-0.05, 2]}, "later": []},
+        {"label": "Ignore the noise", "hint": "Nothing extra",
+         "now": {"climate": 0.4}, "later": []},
+        {"label": "Write a manifesto for the category", "hint": "Some hype",
+         "now": {"climate": 0.4, "hype": 6, "reputation": 1}, "later": []}
+      ]
+    },
+    {
+      "id": "rival_megaround", "kind": "rival", "weight": 3, "cooldown": 40,
+      "requires": {"rival_alive": true, "launched": true},
+      "headline": "{rival} RAISES A MEGA-ROUND AND PROMISES TO 'OWN THE CATEGORY'",
+      "deck": "The press release uses the word 'inevitable' twice. Their new office has a slide.",
+      "choices": [
+        {"label": "Match their marketing", "hint": "Marketing budget x1.5",
+         "now": {"rival_boost": 0.3, "marketing_mult": 1.5}, "later": []},
+        {"label": "Focus on the product", "hint": "Team rallies",
+         "now": {"rival_boost": 0.3, "morale_all": 2}, "later": []},
+        {"label": "Publish a cheeky comparison page", "hint": "Could backfire",
+         "now": {"rival_boost": 0.3, "hype": 8}, "later": [{"delay": [3, 6], "outcomes": [
+           {"p": 0.3, "effects": {"reputation": -4}, "headline": "{rival}'S LAWYERS WRITE A STERN LETTER ABOUT OUR COMPARISON PAGE"},
+           {"p": 0.7, "effects": {"customers_pct": 0.03}, "headline": "OUR COMPARISON PAGE CONVERTS ABSURDLY WELL"}]}]}
+      ]
+    },
+    {
+      "id": "rival_outage", "kind": "rival", "weight": 3, "cooldown": 30,
+      "requires": {"rival_alive": true, "launched": true, "min_customers": 30},
+      "headline": "{rival} IS DOWN FOR NINE HOURS. THEIR STATUS PAGE IS ALSO DOWN.",
+      "deck": "Their customers are asking around. Some of them are asking us.",
+      "choices": [
+        {"label": "Offer their customers a free month", "hint": "Some cash, some customers",
+         "now": {"cash_mrr": -0.05, "customers_pct": 0.04, "rival_hit": 5}, "later": []},
+        {"label": "Say nothing. Good karma.", "hint": "Reputation",
+         "now": {"reputation": 3}, "later": []},
+        {"label": "Post 'thinking of you' with a discount code", "hint": "Tacky but effective",
+         "now": {"hype": 10, "customers_pct": 0.02, "reputation": -3, "rival_hit": 3}, "later": []}
+      ]
+    },
+    {
+      "id": "annual_prepay", "kind": "money", "weight": 3, "cooldown": 30,
+      "requires": {"launched": true, "min_mrr": 8000},
+      "headline": "BIG CUSTOMER OFFERS TO PAY A YEAR UPFRONT, FOR A DISCOUNT",
+      "deck": "Their finance team would like a 20% discount and a PDF invoice with a specific font.",
+      "choices": [
+        {"label": "Take the cash at 20% off", "hint": "Cash now, less revenue later",
+         "now": {"cash_mrr": 0.6, "revenue_mod": [-0.05, 52]}, "later": []},
+        {"label": "No discounts", "hint": "They may walk",
+         "now": {}, "later": [{"delay": [2, 4], "outcomes": [
+           {"p": 0.3, "effects": {"customers_pct": -0.01}, "headline": "THE BIG CUSTOMER WALKS OVER 20%"},
+           {"p": 0.7, "effects": {}, "headline": "THE BIG CUSTOMER PAYS FULL PRICE, GRUMBLING"}]}]},
+        {"label": "Counter at 10%", "hint": "Maybe",
+         "now": {}, "later": [{"delay": [1, 2], "outcomes": [
+           {"p": 0.6, "effects": {"cash_mrr": 0.7, "revenue_mod": [-0.03, 52]}, "headline": "THE BIG CUSTOMER AGREES TO 10%"},
+           {"p": 0.4, "effects": {}, "headline": "THE BIG CUSTOMER 'WILL THINK ABOUT IT' FOREVER"}]}]}
+      ]
+    },
+    {
+      "id": "oss_maintainer", "kind": "product", "weight": 3, "cooldown": 60,
+      "requires": {"launched": true},
+      "headline": "THE ONE PERSON WHO MAINTAINS OUR CRITICAL DEPENDENCY QUITS",
+      "deck": "The farewell post is gracious and ends with 'good luck to the 40,000 companies that depend on this'. We are one of them.",
+      "choices": [
+        {"label": "Sponsor a new maintainer", "hint": "$6k",
+         "now": {"cash": -6000, "reputation": 3}, "later": []},
+        {"label": "Fork it and maintain it ourselves", "hint": "More debt, slower",
+         "now": {"debt": 8, "velocity": [-0.1, 3]}, "later": []},
+        {"label": "Ignore it", "hint": "Hope",
+         "now": {}, "later": [{"delay": [6, 20], "outcomes": [
+           {"p": 0.5, "effects": {"incident": 2, "debt": 5}, "headline": "UNMAINTAINED DEPENDENCY FINALLY BREAKS, AT NIGHT"},
+           {"p": 0.5, "effects": {}, "headline": "SOMEONE ELSE ADOPTS THE DEPENDENCY. PHEW."}]}]}
+      ]
+    },
+    {
+      "id": "celebrity_post", "kind": "market", "weight": 2, "cooldown": 80,
+      "requires": {"launched": true, "min_customers": 30},
+      "headline": "A CELEBRITY POSTS A SCREENSHOT OF OUR APP. FOUR MILLION PEOPLE SEE IT.",
+      "deck": "Nobody knows why. The screenshot shows our settings page. It is now the most famous settings page in the world.",
+      "choices": [
+        {"label": "Thank them and ride the wave", "hint": "Big hype, hot servers",
+         "now": {"hype": 28}, "later": []},
+        {"label": "Build a whole campaign around it", "hint": "$12k",
+         "now": {"hype": 34, "cash": -12000}, "later": []},
+        {"label": "Switch on the waiting-room queue first", "hint": "Safer servers",
+         "now": {"hype": 20, "overload_guard": 4}, "later": []}
+      ]
+    },
+    {
+      "id": "four_day_week", "kind": "people", "weight": 3, "cooldown": 80,
+      "requires": {"min_team": 6},
+      "headline": "TEAM PROPOSES A FOUR-DAY WEEK. THE PROPOSAL IS VERY WELL FORMATTED.",
+      "deck": "It has a table of contents, citations and a section titled 'Objections, pre-empted'.",
+      "choices": [
+        {"label": "Try it for a quarter", "hint": "Slower, much happier",
+         "now": {"velocity": [-0.1, 13], "burnout_all": -15, "morale_all": 10}, "later": []},
+        {"label": "No", "hint": "Morale drops",
+         "now": {"morale_all": -8}, "later": []},
+        {"label": "Every other Friday off", "hint": "A compromise",
+         "now": {"velocity": [-0.05, 13], "burnout_all": -7, "morale_all": 5}, "later": []}
+      ]
+    },
+    {
+      "id": "office_dog", "kind": "absurd", "weight": 3, "cooldown": 999, "once": true,
+      "requires": {"office_min": 2},
+      "headline": "SOMEONE BROUGHT A DOG. THE DOG IS NOW IN EVERY MEETING.",
+      "deck": "Meetings are shorter. Nobody knows whose dog it is. The dog has a badge now.",
+      "choices": [
+        {"label": "Appoint the dog Head of Culture", "hint": "Morale",
+         "now": {"morale_all": 7, "reputation": 1}, "later": []},
+        {"label": "No dogs in the office", "hint": "Sad faces",
+         "now": {"morale_all": -4}, "later": []},
+        {"label": "Dog Fridays only", "hint": "Some morale",
+         "now": {"morale_all": 4}, "later": []}
+      ]
+    },
+    {
+      "id": "night_owl_fix", "kind": "people", "weight": 4, "cooldown": 26,
+      "requires": {"launched": true, "subject": "night_owl", "min_bugs": 3},
+      "headline": "{name} FIXES OUR WORST BUG AT 3:12 AM, THEN SLEEPS UNDER A DESK",
+      "deck": "The fix is elegant. The commit message is 'zzz'. The desk is not comfortable, according to a second commit.",
+      "choices": [
+        {"label": "Thank them in public", "hint": "Tired hero",
+         "now": {"bugs_pct": -0.2, "morale_subject": 6, "burnout_subject": 8}, "later": []},
+        {"label": "Thank them and send them home for two days", "hint": "Rested hero",
+         "now": {"bugs_pct": -0.2, "burnout_subject": -10, "velocity": [-0.04, 1]}, "later": []},
+        {"label": "Ask why nobody reviewed it", "hint": "Process wins, morale loses",
+         "now": {"bugs_pct": -0.15, "morale_subject": -8, "debt": -2}, "later": []}
+      ]
+    },
+    {
+      "id": "perfectionist_block", "kind": "people", "weight": 4, "cooldown": 26,
+      "requires": {"subject": "perfectionist", "min_pending": 4},
+      "headline": "{name} WILL NOT SHIP UNTIL THE LOADING SPINNER 'FEELS RIGHT'",
+      "deck": "There are fourteen versions of the spinner. Version nine was 'almost there'. Version fourteen is version nine.",
+      "choices": [
+        {"label": "Ship without the spinner", "hint": "{name} is hurt",
+         "now": {"morale_subject": -8}, "later": []},
+        {"label": "Give them a week", "hint": "Fewer bugs",
+         "now": {"velocity": [-0.08, 1], "bugs_pct": -0.1, "morale_subject": 6}, "later": []},
+        {"label": "Give them a month", "hint": "Much cleaner, much slower",
+         "now": {"velocity": [-0.15, 4], "bugs_pct": -0.25, "debt_pct": -0.1, "morale_subject": 12, "reputation": 2}, "later": []}
+      ]
+    },
+    {
+      "id": "mentor_class", "kind": "people", "weight": 3, "cooldown": 52,
+      "requires": {"subject": "mentor", "min_team": 4},
+      "headline": "{name} STARTS A FRIDAY CLASS CALLED 'HOW THINGS ACTUALLY WORK'",
+      "deck": "Week one covered the build system. Two people cried. One of them was {name}.",
+      "choices": [
+        {"label": "Make it official, two hours a week", "hint": "Slower, everyone learns",
+         "now": {"velocity": [-0.04, 26], "skill_all": 0.04, "morale_all": 3}, "later": []},
+        {"label": "Lunchtime only", "hint": "A little learning",
+         "now": {"skill_all": 0.015}, "later": []},
+        {"label": "We do not have time for this", "hint": "{name} is hurt",
+         "now": {"morale_subject": -8}, "later": []}
+      ]
+    },
+    {
+      "id": "payment_freeze", "kind": "money", "weight": 3, "cooldown": 60,
+      "requires": {"launched": true, "min_mrr": 2000},
+      "headline": "PAYMENT PROVIDER FREEZES OUR PAYOUTS FOR 'ROUTINE REVIEW'",
+      "deck": "Nothing is wrong, they say. Nothing is wrong for up to 30 business days.",
+      "choices": [
+        {"label": "Wait it out", "hint": "Three weeks without revenue",
+         "now": {"hold_revenue": 3}, "later": []},
+        {"label": "Escalate, loudly, in public", "hint": "Faster, a bit embarrassing",
+         "now": {"hold_revenue": 1, "reputation": -1, "hype": 4}, "later": []},
+        {"label": "Switch payment providers", "hint": "Two slow weeks",
+         "now": {"hold_revenue": 2, "velocity": [-0.15, 2]}, "later": [{"delay": [3, 5], "outcomes": [
+           {"p": 1.0, "effects": {"revenue_mod": [0.01, 52]}, "headline": "THE NEW PAYMENT PROVIDER TAKES A SMALLER CUT"}]}]}
+      ]
+    },
+    {
+      "id": "security_audit", "kind": "market", "weight": 3, "cooldown": 52,
+      "requires": {"launched": true, "min_features": 25, "no_soc2": true},
+      "headline": "ENTERPRISE BUYERS ASK FOR A SECURITY AUDIT REPORT WE DO NOT HAVE",
+      "deck": "Procurement has a checklist. Our answer to every line is currently 'we are very careful'.",
+      "choices": [
+        {"label": "Pay for the audit", "hint": "$45k, enterprise doors open",
+         "now": {"cash": -45000, "velocity": [-0.08, 6], "soc2": true}, "later": []},
+        {"label": "Not yet", "hint": "Nothing happens",
+         "now": {}, "later": []},
+        {"label": "Write the policies ourselves first", "hint": "Cheaper, slower",
+         "now": {"velocity": [-0.12, 4]}, "later": [{"delay": [10, 14], "outcomes": [
+           {"p": 1.0, "effects": {"cash": -20000, "soc2": true}, "headline": "WE PASS THE AUDIT; THE AUDITOR COMPLIMENTS OUR SPREADSHEETS"}]}]}
+      ]
+    },
+    {
+      "id": "price_test", "kind": "money", "weight": 3, "cooldown": 52,
+      "requires": {"launched": true, "min_customers": 60},
+      "headline": "GROWTH TEAM SUGGESTS A 'TINY' PRICE EXPERIMENT ON 5% OF USERS",
+      "deck": "The slide says 'low risk'. The slide was made in eleven minutes.",
+      "choices": [
+        {"label": "Run it", "hint": "Could go either way",
+         "now": {}, "later": [{"delay": [3, 5], "outcomes": [
+           {"p": 0.5, "effects": {"revenue_mod": [0.04, 52]}, "headline": "THE PRICE TEST WORKS AND NOBODY NOTICES"},
+           {"p": 0.5, "effects": {"reputation": -4, "customers_pct": -0.02}, "headline": "USERS NOTICE THE PRICE TEST. SCREENSHOTS ARE TAKEN."}]}]},
+        {"label": "No experiments on customers", "hint": "Trust",
+         "now": {"reputation": 1}, "later": []},
+        {"label": "Ask customers directly instead", "hint": "Slower, safer",
+         "now": {"velocity": [-0.03, 2]}, "later": [{"delay": [3, 4], "outcomes": [
+           {"p": 1.0, "effects": {"revenue_mod": [0.02, 52], "reputation": 1}, "headline": "CUSTOMERS SAY THEY WOULD PAY A BIT MORE. SOME MEAN IT."}]}]}
+      ]
+    },
+    {
+      "id": "agent_pr_flood", "kind": "chaos", "weight": 4, "cooldown": 30,
+      "requires": {"agents_min_tier": 2, "launched": true},
+      "headline": "AUTOPILOT AGENT OPENS 600 PULL REQUESTS, REVIEWS THEM, APPROVES ITSELF",
+      "deck": "Each one is titled 'Small improvement'. Together they rename every variable in the codebase to a synonym.",
+      "choices": [
+        {"label": "Merge the ones that look fine", "hint": "Features, with debt and bugs",
+         "now": {"pending": 6, "debt": 10, "bugs": 8}, "later": []},
+        {"label": "Close them all", "hint": "A wasted week of tokens",
+         "now": {"velocity": [-0.05, 1]}, "later": []},
+        {"label": "Have humans review every one", "hint": "Two tired weeks",
+         "now": {"velocity": [-0.3, 2], "pending": 5, "burnout_all": 5}, "later": []}
+      ]
+    },
+    {
+      "id": "support_bot_pony", "kind": "chaos", "weight": 3, "cooldown": 52,
+      "requires": {"agents_min_tier": 0, "launched": true, "min_customers": 20},
+      "headline": "SUPPORT BOT PROMISES A CUSTOMER A FEATURE WE DO NOT HAVE, AND A PONY",
+      "deck": "The transcript is very warm. The customer has already told their team about the pony.",
+      "choices": [
+        {"label": "Build the feature", "hint": "Two slow weeks",
+         "now": {"velocity": [-0.15, 2], "features": 2, "reputation": 2}, "later": []},
+        {"label": "Apologise: no feature, no pony", "hint": "A small dent",
+         "now": {"reputation": -2}, "later": []},
+        {"label": "Find a pony", "hint": "$3k, great story",
+         "now": {"cash": -3000, "hype": 10, "reputation": 3}, "later": []}
+      ]
+    },
+    {
+      "id": "copycat_typo", "kind": "rival", "weight": 3, "cooldown": 52,
+      "requires": {"rival_style": 0, "launched": true},
+      "headline": "{rival} SHIPS A COPY OF OUR LAST RELEASE, DOWN TO THE TYPO",
+      "deck": "Their changelog says 'Recieve notifications faster'. So does ours. We checked twice.",
+      "choices": [
+        {"label": "Sue them", "hint": "$15k now, long shot",
+         "now": {"cash": -15000}, "later": [{"delay": [8, 16], "outcomes": [
+           {"p": 0.3, "effects": {"rival_hit": 15, "cash": 30000}, "headline": "COURT RULES THE TYPO WAS OURS"},
+           {"p": 0.7, "effects": {"cash": -10000}, "headline": "LAWSUIT ENDS IN A HANDSHAKE AND A BILL"}]}]},
+        {"label": "Out-ship them", "hint": "A month of crunch",
+         "now": {"velocity": [0.08, 4], "burnout_all": 6}, "later": []},
+        {"label": "Fix the typo. Leave theirs.", "hint": "Free publicity",
+         "now": {"hype": 5, "reputation": 2}, "later": []}
+      ]
+    },
+    {
+      "id": "board_growth", "kind": "money", "weight": 6, "cooldown": 16,
+      "requires": {"raised": true, "min_pressure": 55},
+      "headline": "THE BOARD WOULD LIKE 'A CONVERSATION ABOUT GROWTH'",
+      "deck": "The calendar invite has no agenda, three investors and a 'pre-read' that is just our churn chart, circled.",
+      "choices": [
+        {"label": "Promise a growth sprint", "hint": "Pressure off, team tired",
+         "now": {"pressure": -20, "burnout_all": 8}, "later": []},
+        {"label": "Show them the retention numbers", "hint": "Some relief",
+         "now": {"pressure": -8}, "later": []},
+        {"label": "Raise prices across the board", "hint": "Revenue up, some churn",
+         "now": {"pressure": -15, "price_up": 1}, "later": []}
+      ]
+    },
+    {
+      "id": "hackathon", "kind": "people", "weight": 3, "cooldown": 52,
+      "requires": {"min_team": 5},
+      "headline": "HACKATHON PRODUCES A TALKING SPREADSHEET AND ONE GOOD IDEA",
+      "deck": "The spreadsheet introduces itself as 'Gary'. The good idea is boring and excellent.",
+      "choices": [
+        {"label": "Ship the good idea", "hint": "Features, some debt",
+         "now": {"features": 3, "morale_all": 4, "debt": 2}, "later": []},
+        {"label": "Ship Gary", "hint": "Hype, questions",
+         "now": {"hype": 10, "reputation": -1, "morale_all": 6}, "later": []},
+        {"label": "Neither: back to the roadmap", "hint": "Grumbling",
+         "now": {"morale_all": -3}, "later": []}
+      ]
+    },
+    {
+      "id": "bridge_offer", "kind": "money", "weight": 8, "cooldown": 26,
+      "requires": {"max_runway": 8, "min_week": 10},
+      "headline": "AN ANGEL OFFERS A BRIDGE LOAN. THE TERMS ARE 'FRIENDLY'.",
+      "deck": "Twelve weeks of runway in exchange for 8% of the company and a standing invitation to their boat.",
+      "choices": [
+        {"label": "Take it", "hint": "Twelve weeks of costs, 8% of the company",
+         "now": {"cash_burn": 12, "dilute": 0.08}, "later": []},
+        {"label": "Decline", "hint": "Keep the 8%",
+         "now": {}, "later": []},
+        {"label": "Ask for half, at 3%", "hint": "Six weeks of costs",
+         "now": {"cash_burn": 6, "dilute": 0.03}, "later": []}
+      ]
+    },
+    {
+      "id": "term_sheet", "kind": "system", "weight": 0, "cooldown": 0,
+      "requires": {"system": true},
+      "headline": "{investor} OFFERS {amount} FOR {dilution} OF {company}",
+      "deck": "{round}. The company would be valued at {valuation} after the money. Your own stake would fall from {own_before} to {own_after}.",
+      "choices": [
+        {"label": "Sign it", "hint": "Cash now, smaller stake",
+         "now": {"round_accept": true}, "later": []},
+        {"label": "Push for a better valuation", "hint": "They may walk",
+         "now": {}, "later": [{"delay": [1, 1], "outcomes": [
+           {"p": 0.5, "effects": {"round_reoffer": 1.15}, "headline": "{investor} AGREES TO BETTER TERMS"},
+           {"p": 0.5, "effects": {}, "headline": "{investor} PASSES AFTER 'SOME REFLECTION'"}]}]},
+        {"label": "Walk away", "hint": "Keep the company",
+         "now": {}, "later": []}
+      ]
+    },
+    {
+      "id": "acquisition_offer", "kind": "system", "weight": 0, "cooldown": 0,
+      "requires": {"system": true},
+      "headline": "{acquirer} OFFERS {amount} FOR {company}",
+      "deck": "Your stake would be worth {stake}. The goal was {target}. They want an answer this week, and they would like to keep the name, for now.",
+      "choices": [
+        {"label": "Sell the company", "hint": "The game ends here",
+         "now": {"exit_accept": true}, "later": []},
+        {"label": "Ask for 20% more", "hint": "They may walk",
+         "now": {}, "later": [{"delay": [1, 2], "outcomes": [
+           {"p": 0.45, "effects": {"exit_reoffer": 1.2}, "headline": "{acquirer} COMES BACK WITH MORE"},
+           {"p": 0.55, "effects": {}, "headline": "{acquirer} WALKS AWAY AND BUYS SOMEONE ELSE"}]}]},
+        {"label": "Not for sale", "hint": "Keep building",
+         "now": {"reputation": 1}, "later": []}
+      ]
+    },
+    {
+      "id": "incident_response", "kind": "system", "weight": 0, "cooldown": 0,
+      "requires": {"system": true},
+      "headline": "OUTAGE: {product} WAS DOWN FOR {hours} HOURS",
+      "deck": "Customers noticed. The status page noticed eventually. Somebody has already made a meme.",
+      "choices": [
+        {"label": "Publish an honest postmortem", "hint": "A slow week, trust later",
+         "now": {"velocity": [-0.08, 1]}, "later": [{"delay": [2, 3], "outcomes": [
+           {"p": 1.0, "effects": {"reputation": 4}, "headline": "OUR POSTMORTEM IS PRAISED AS 'REFRESHINGLY HONEST'"}]}]},
+        {"label": "Blame the cloud provider", "hint": "Risky",
+         "now": {}, "later": [{"delay": [2, 4], "outcomes": [
+           {"p": 0.5, "effects": {"reputation": -5}, "headline": "CLOUD PROVIDER POSTS ITS OWN LOGS. THEY ARE NOT ON OUR SIDE."},
+           {"p": 0.5, "effects": {}, "headline": "NOBODY CHECKS. THIS TIME."}]}]},
+        {"label": "Credit affected customers a week", "hint": "Cash for loyalty",
+         "now": {"cash_mrr": -0.25, "churn": [-0.01, 3]}, "later": []}
+      ]
+    }
+  ]
+}
