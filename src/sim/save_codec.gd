@@ -8,6 +8,10 @@
 ## "exact": the bit patterns of every number in "sim", in document order, as base64. On load each
 ## number takes its exact value when the two agree to nine digits; a number edited by hand in the
 ## readable part no longer agrees, and the edit wins.
+##
+## Before a company is built from a file, its shape is checked against a new company: every field
+## present, each holding the same kind of value, the team's parallel arrays of equal length. A
+## damaged or badly hand-edited file is refused with a reason instead of failing later in play.
 extends RefCounted
 
 const T := preload("res://src/sim/tuning.gd")
@@ -15,6 +19,10 @@ const CompanySim := preload("res://src/sim/company_sim.gd")
 
 const DEFAULT_SAVE_DIR := "user://saves"
 const SLOTS := ["slot_1", "slot_2", "slot_3", "autosave"]
+## Arrays of the company whose length never changes during a game (segments, work split).
+const FIXED_LENGTH := ["split", "customers", "price_step", "tam", "base_price"]
+## Parts of the company stored as parallel arrays, one entry per person.
+const PEOPLE := ["staff", "candidates"]
 
 ## Folder of the save slots. Tests point it somewhere else so they never touch a player's saves.
 static var save_dir := DEFAULT_SAVE_DIR
@@ -62,6 +70,9 @@ static func from_json(text: String) -> Dictionary:
 	if typeof(data.get("sim")) != TYPE_DICTIONARY:
 		return {"ok": false, "error": "The save has no company in it"}
 	var state: Dictionary = data["sim"]
+	var problem := shape_problem(state)
+	if not problem.is_empty():
+		return {"ok": false, "error": "The save is damaged: %s" % problem}
 	var exact_text := str(data.get("exact", ""))
 	if not exact_text.is_empty():
 		var exact := Marshalls.base64_to_raw(exact_text).to_float64_array()
@@ -72,6 +83,54 @@ static func from_json(text: String) -> Dictionary:
 	var sim := CompanySim.new()
 	sim.from_dict(state)
 	return {"ok": true, "sim": sim}
+
+
+## "" when a loaded company has the shape of a new one, otherwise what is wrong, in words.
+static func shape_problem(state: Dictionary) -> String:
+	var template := CompanySim.new()
+	template.new_game(1, 0, "Template", 0)
+	var want := template.to_dict()
+	var problem := _same_shape(state, want, "")
+	if not problem.is_empty():
+		return problem
+	for key: String in FIXED_LENGTH:
+		if (state[key] as Array).size() != (want[key] as Array).size():
+			return "'%s' has the wrong length" % key
+	for group: String in PEOPLE:
+		var people: Dictionary = state[group]
+		var count := (people["uids"] as Array).size()
+		for key: String in people.keys():
+			if (people[key] as Array).size() != count:
+				return "'%s.%s' does not match the number of people" % [group, key]
+	var rivals: Dictionary = state["rivals"]
+	var want_rivals: Dictionary = want["rivals"]
+	for key: String in want_rivals.keys():
+		if want_rivals[key] is Array and (rivals[key] as Array).size() != (want_rivals[key] as Array).size():
+			return "'rivals.%s' has the wrong length" % key
+	return ""
+
+
+static func _same_shape(got: Dictionary, want: Dictionary, where: String) -> String:
+	for key: String in want.keys():
+		if not got.has(key):
+			return "'%s%s' is missing" % [where, key]
+		if _kind(got[key]) != _kind(want[key]):
+			return "'%s%s' holds the wrong kind of value" % [where, key]
+		if where.is_empty() and (key in PEOPLE or key == "rivals"):
+			var problem := _same_shape(got[key], want[key], key + ".")
+			if not problem.is_empty():
+				return problem
+	return ""
+
+
+## JSON gives every number back as a float and every array as an Array: compare kinds, not types.
+static func _kind(v: Variant) -> int:
+	match typeof(v):
+		TYPE_INT, TYPE_FLOAT:
+			return TYPE_FLOAT
+		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY:
+			return TYPE_ARRAY
+	return typeof(v)
 
 
 static func _collect_numbers(v: Variant, out: PackedFloat64Array) -> void:

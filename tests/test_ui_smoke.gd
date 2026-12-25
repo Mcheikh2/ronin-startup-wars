@@ -1,7 +1,9 @@
 ## UI smoke tests: the real game controller and screens, driven the way a player drives them.
 ## Buttons are pressed (their `pressed` signal, the same one a click or Enter fires), hotkeys go
-## through the InputMap, cards are answered on the card. The runner fails a test on any engine or
-## script error, so these also catch runtime errors in screens a headless run would not draw.
+## through the InputMap, cards are answered on the card. One test sends real mouse and key events
+## instead, so the path from the window to the game is covered too. The runner fails a test on any
+## engine or script error, so these also catch runtime errors in screens a headless run would not
+## draw.
 ##
 ## Settings, records and save slots go to user://test_ui/, never to the player's own files.
 extends RefCounted
@@ -83,6 +85,42 @@ func _tap(action: String) -> void:
 	await t.process_frame
 	Input.action_release(action)
 	await t.process_frame
+
+
+## A key press and release as the operating system delivers them: physical key events through
+## Input, so the InputMap, the GUI focus and the controller all see them.
+func _key(code: Key) -> void:
+	var down := InputEventKey.new()
+	down.physical_keycode = code
+	down.keycode = code
+	down.pressed = true
+	Input.parse_input_event(down)
+	Input.flush_buffered_events()
+	await _frames(2)
+	var up := down.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	await _frames(1)
+
+
+## A left click as the operating system delivers it: a press and a release over the button's
+## centre, sent to the viewport, which finds the control under the pointer itself.
+func _click(b: Button) -> void:
+	t.check(b != null, "button to click exists")
+	if b == null:
+		return
+	var at := b.get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		b.get_viewport().push_input(ev, true)
+		await _frames(1)
+	await _frames(1)
 
 
 ## Presses a button the way a click or Enter does, then lets the frame run.
@@ -314,6 +352,44 @@ func test_hotkeys_drive_the_game() -> void:
 	await _tap("rsw_pause")
 	t.check(main.paused, "Space pauses the running clock")
 	_check_top_bar("after running")
+	await _close()
+
+
+## The other tests press buttons through their signal and keys through the InputMap. This one sends
+## the events a mouse and a keyboard produce, so the whole path from the window to the game is used.
+func test_real_mouse_clicks_and_key_presses_reach_the_game() -> void:
+	await _open()
+	await _click(_button(main.screen, "NEW COMPANY"))
+	t.eq(main.screen_kind, Main.Screen.SETUP, "a mouse click on NEW COMPANY opens the setup screen")
+	if main.screen_kind != Main.Screen.SETUP:
+		await _close()
+		return
+	var setup: SetupScreen = main.screen
+	setup.set_choices("Click Co", 0, T.Trait.MENTOR, 99, false)
+	await _click(_button(main.screen, "START THE COMPANY"))
+	t.eq(main.screen_kind, Main.Screen.GAME, "a click on START THE COMPANY opens the game")
+	if main.screen_kind != Main.Screen.GAME:
+		await _close()
+		return
+	t.eq(main.sim.company_name, "Click Co", "the clicked start used the form")
+	await _key(KEY_3)
+	t.eq(_game().tab_index, 2, "the 3 key opens the third tab")
+	await _key(KEY_N)
+	t.eq(main.sim.week, 1, "the N key steps one week")
+	await _key(KEY_SPACE)
+	t.check(not main.paused, "the space bar starts the clock")
+	await _key(KEY_SPACE)
+	t.check(main.paused, "the space bar stops it again")
+	var week := main.sim.week
+	await _key(KEY_ESCAPE)
+	t.check(main.top_overlay() is PauseMenu, "the Esc key opens the pause menu")
+	await _click(_button(main.top_overlay(), "RESUME"))
+	t.eq(main.overlay_count(), 0, "a click on RESUME closes it")
+	await _key(KEY_B)
+	t.check(main.top_overlay() is BoardDeck, "the B key opens the board deck")
+	await _key(KEY_ESCAPE)
+	t.eq(main.overlay_count(), 0, "Esc closes the board deck")
+	t.eq(main.sim.week, week, "no week passed while the menus were open")
 	await _close()
 
 

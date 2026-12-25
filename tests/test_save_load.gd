@@ -99,6 +99,36 @@ func test_hand_edited_numbers_win_over_the_exact_copy() -> void:
 	t.check(bool(plain["ok"]), "a save without the exact block still loads")
 
 
+func test_damaged_saves_are_refused_with_a_reason() -> void:
+	var sim := _company(20)
+	var fresh := func() -> Dictionary: return JSON.parse_string(SaveCodec.to_json(sim))
+	var data: Dictionary = fresh.call()
+	(data["sim"] as Dictionary).erase("cash")
+	var missing := SaveCodec.from_json(JSON.stringify(data))
+	t.check(not bool(missing["ok"]), "a save without its cash is refused")
+	t.check(str(missing.get("error", "")).contains("'cash' is missing"), "and the reason names the field: %s" % str(missing.get("error", "")))
+	data = fresh.call()
+	(data["sim"] as Dictionary)["staff"] = "everyone"
+	var wrong := SaveCodec.from_json(JSON.stringify(data))
+	t.check(not bool(wrong["ok"]), "a team that is not a team is refused")
+	t.check(str(wrong.get("error", "")).contains("'staff'"), "with the field named")
+	data = fresh.call()
+	((data["sim"] as Dictionary)["staff"] as Dictionary).erase("morale")
+	t.check(not bool(SaveCodec.from_json(JSON.stringify(data))["ok"]), "a team without morale is refused")
+	data = fresh.call()
+	(((data["sim"] as Dictionary)["staff"] as Dictionary)["names"] as Array).append("Ghost")
+	var ghost := SaveCodec.from_json(JSON.stringify(data))
+	t.check(not bool(ghost["ok"]), "a name without a person is refused")
+	t.check(str(ghost.get("error", "")).contains("staff.names"), "with the array named")
+	data = fresh.call()
+	((data["sim"] as Dictionary)["customers"] as Array).append(5.0)
+	t.check(not bool(SaveCodec.from_json(JSON.stringify(data))["ok"]), "a fourth customer segment is refused")
+	data = fresh.call()
+	(((data["sim"] as Dictionary)["rivals"] as Dictionary)["cash"] as Array).pop_back()
+	t.check(not bool(SaveCodec.from_json(JSON.stringify(data))["ok"]), "a rival without cash is refused")
+	t.check(bool(SaveCodec.from_json(SaveCodec.to_json(sim))["ok"]), "the undamaged save still loads")
+
+
 func test_bad_files_are_refused() -> void:
 	var garbage := SaveCodec.from_json("this is not json {")
 	t.check(not bool(garbage["ok"]), "garbage is refused")
