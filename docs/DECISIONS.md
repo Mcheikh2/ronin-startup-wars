@@ -58,17 +58,29 @@ decision replaced an earlier one, the entry says so.
 - **Versioned JSON saves with an exact block.** Godot's JSON parser does not return every float bit for
   bit, so the save also carries every float as base64 float64; a loaded game hashes exactly like the
   saved one. The envelope has a format tag and a version number.
+- **A save's shape is checked before it is used.** Added during the security write-up: a file with the
+  right header but a missing field or a wrong kind of value would have failed somewhere in play. The
+  loader now compares the state with a freshly started company (every field, the same kind of value,
+  equal-length parallel arrays) and refuses a damaged file with the field named. The cost is starting
+  one throwaway company per load.
 
 ## Testing
 
 - **Own headless runner** (`tests/run_tests.gd`): exit code 1 on any failure, a watchdog per test, and a
   Godot 4.5 `Logger` (`OS.add_logger`) that turns any engine error or warning during a test into a
   failure. This caught a chart triangulation error and an audio leak that plain asserts would not.
+- **The exit code was checked, not assumed.** A throwaway suite with one failing check and one
+  `push_error` made the runner report both tests as failed and exit with code 1.
 - **Strict analyzer pass** (`tools/lint.sh`): headless `-s` runs do not print analyzer warnings, so the
   script raises every default warning to an error for one load of every script, then removes the
   override.
 - **UI tests drive the real controller** with button signals and the input map, with settings, records
-  and saves redirected to `user://test_ui/`.
+  and saves redirected to `user://test_ui/`. One test also sends real mouse clicks (pushed into the
+  viewport, which finds the button under the pointer) and real key events (through `Input`), so the
+  claim "keyboard and mouse" is covered end to end, not only through the input map.
+- **The example event card is played, not only validated.** The test adds it to the deck for the
+  duration of the test and plays each choice through the simulation, and it still passes after a
+  modder copies the card into `data/events.json` (tried).
 - **Layout is measured.** Tests walk the visible controls and check their real rectangles against the
   canvas and the tab column. An early version measured minimum sizes and missed real overflows; a probe
   label proved it, and the check was rewritten.
@@ -114,6 +126,13 @@ The screenshots were reviewed as an art director would, four times:
    floating hats, the share bars bunched at the top, the timeline skipped years and a story appeared
    twice. All fixed.
 4. Fourth run: no further changes; the final run in `docs/screenshots/` was made from the committed code.
+
+## Repository
+
+- **`docs/` is ignored by Godot** (`docs/.gdignore`), so the screenshots are not imported as game
+  textures and would not end up in an export.
+- **`tools/trace.gd` takes a founder trait and a company name**, so the screenshot tour's company can be
+  replayed headless with one command (`examples/README.md`).
 
 ## Release
 

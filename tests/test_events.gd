@@ -91,11 +91,22 @@ func test_example_event_card_is_valid() -> void:
 	var problems := EventDeck.validate_text(text)
 	t.eq(problems.size(), 0, "the example card is valid: %s" % ", ".join(problems))
 	var parsed: Dictionary = JSON.parse_string(text)
-	var ids := PackedStringArray()
 	for e: Variant in parsed["events"]:
-		ids.append(str((e as Dictionary)["id"]))
-	for id in ids:
-		t.check(EventDeck.get_def(id).is_empty(), "the example id %s is not already in the game" % id)
+		var def: Dictionary = e
+		var id := str(def["id"])
+		var shipped := EventDeck.get_def(id)
+		t.check(shipped.is_empty() or shipped == def, "the example id %s does not clash with a different card" % id)
+		if not shipped.is_empty():
+			continue  # already copied into data/events.json, so the test below plays it
+		# Play every choice through the simulation, as if the card were in data/events.json.
+		EventDeck.all().append(def)
+		EventDeck._by_id[id] = def
+		var played := _play_every_choice(def, 500)
+		EventDeck.all().erase(def)
+		EventDeck._by_id.erase(id)
+		t.eq(played, (def["choices"] as Array).size(), "every choice of the example card was played")
+		t.check(EventDeck.get_def(id).is_empty() and not EventDeck.all().has(def), "the deck is left as it was")
+
 
 func test_required_humorous_events_exist() -> void:
 	for id: String in REQUIRED:
@@ -108,31 +119,37 @@ func test_required_humorous_events_exist() -> void:
 func test_every_choice_of_every_event_applies_cleanly() -> void:
 	var played := 0
 	for def in EventDeck.all():
-		var choices: Array = def["choices"]
-		for c in choices.size():
-			var sim := _rich_sim(30 + played)
-			var id := str(def["id"])
-			var picked: Dictionary = choices[c]
-			var blocks: Array = picked.get("later", [])
-			var horizon := 2
-			for b: Variant in blocks:
-				horizon = maxi(horizon, int((b as Dictionary)["delay"][1]) + 1)
-			sim.queue_card(id, _ctx_for(sim, def))
-			t.check(sim.has_pending_card() and str(sim.pending_card["id"]) == id, "%s shows" % id)
-			var followups := _count_kind(sim, "followup")
-			sim.resolve_card(c)
-			t.eq(_scheduled_for(sim, id).size(), blocks.size(), "%s choice %d schedules its later blocks" % [id, c])
-			for w in horizon:
-				if sim.outcome != CompanySim.Outcome.NONE:
-					break
-				_clear_cards(sim)
-				sim.tick()
-			var finite := is_finite(sim.cash) and is_finite(sim.debt) and is_finite(sim.bugs) and is_finite(sim.reputation) and is_finite(sim.valuation())
-			t.check(finite, "%s choice %d leaves finite numbers" % [id, c])
-			if sim.outcome == CompanySim.Outcome.NONE:
-				t.check(_count_kind(sim, "followup") - followups >= blocks.size(), "%s choice %d: its delayed headlines arrived" % [id, c])
-			played += 1
+		played += _play_every_choice(def, 30 + played)
 	t.check(played >= 120, "played %d event choices" % played)
+
+
+## Shows the card on a well-developed company once per choice, picks that choice, then plays
+## until every delayed consequence has had time to arrive. Returns the number of choices played.
+func _play_every_choice(def: Dictionary, first_seed: int) -> int:
+	var choices: Array = def["choices"]
+	var id := str(def["id"])
+	for c in choices.size():
+		var sim := _rich_sim(first_seed + c)
+		var picked: Dictionary = choices[c]
+		var blocks: Array = picked.get("later", [])
+		var horizon := 2
+		for b: Variant in blocks:
+			horizon = maxi(horizon, int((b as Dictionary)["delay"][1]) + 1)
+		sim.queue_card(id, _ctx_for(sim, def))
+		t.check(sim.has_pending_card() and str(sim.pending_card["id"]) == id, "%s shows" % id)
+		var followups := _count_kind(sim, "followup")
+		sim.resolve_card(c)
+		t.eq(_scheduled_for(sim, id).size(), blocks.size(), "%s choice %d schedules its later blocks" % [id, c])
+		for w in horizon:
+			if sim.outcome != CompanySim.Outcome.NONE:
+				break
+			_clear_cards(sim)
+			sim.tick()
+		var finite := is_finite(sim.cash) and is_finite(sim.debt) and is_finite(sim.bugs) and is_finite(sim.reputation) and is_finite(sim.valuation())
+		t.check(finite, "%s choice %d leaves finite numbers" % [id, c])
+		if sim.outcome == CompanySim.Outcome.NONE:
+			t.check(_count_kind(sim, "followup") - followups >= blocks.size(), "%s choice %d: its delayed headlines arrived" % [id, c])
+	return choices.size()
 
 
 func test_friday_push_needs_a_cowboy() -> void:

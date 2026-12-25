@@ -157,6 +157,43 @@ func test_servers_scale_with_customers_and_plan() -> void:
 	t.check(small.servers < lean, "fewer customers, fewer servers")
 
 
+## The weekly chance of an outage rises with technical debt, with servers running hot and with
+## autonomous agents; an outage costs reputation and customers. Everyone works on features here, so
+## operations cover nothing in every case and only the factor under test changes.
+func test_incidents_follow_debt_load_and_agents() -> void:
+	var chance := func(setup: Callable) -> float:
+		var sim := _sim(11)
+		_launched(sim)
+		sim.customers = PackedFloat64Array([3000.0, 150.0, 4.0])
+		sim.set_split(PackedFloat64Array([1.0, 0.0, 0.0, 0.0]))
+		setup.call(sim)
+		sim.tick()
+		return sim.incident_chance
+	var calm: float = chance.call(func(_s: CompanySim) -> void: pass)
+	var indebted: float = chance.call(func(s: CompanySim) -> void: s.debt = s.features * 3.0)
+	var hot: float = chance.call(func(s: CompanySim) -> void:
+		s.set_server_plan(0)
+		s.hype = 100.0)
+	var agents: float = chance.call(func(s: CompanySim) -> void:
+		s.set_token_budget_step(3)
+		s.set_agent_tier(2)
+		s.set_agent_seats(1))
+	t.check(calm > 0.0, "a live product can always fail (%.4f a week)" % calm)
+	t.check(indebted > calm, "technical debt raises the outage chance (%.4f vs %.4f)" % [indebted, calm])
+	t.check(hot > calm, "lean servers under a hype spike raise it (%.4f vs %.4f)" % [hot, calm])
+	t.check(agents > calm, "an autopilot agent raises it (%.4f vs %.4f)" % [agents, calm])
+	var hit := _sim(12)
+	_launched(hit)
+	hit.customers = PackedFloat64Array([3000.0, 150.0, 4.0])
+	var reputation := hit.reputation
+	var headlines := hit.news.size()
+	hit._incident(2)
+	t.eq(hit.incidents_total, 1, "the outage is counted")
+	t.check(hit.reputation < reputation, "an outage costs reputation")
+	t.check(hit.incident_churn > 0.0, "and makes customers leave faster for a while")
+	t.check(hit.news.size() > headlines, "and makes the news")
+
+
 func test_ai_agents_boost_until_tokens_run_out() -> void:
 	var base := _sim(4)
 	var boosted := _sim(4)

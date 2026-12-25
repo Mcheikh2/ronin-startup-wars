@@ -40,8 +40,9 @@ godot --path . --resolution 1600x900 -s res://tools/bench.gd -- --frames --secon
 
 The tour's company (seed 2276) is played headless to week 170, then shown in a real 1600 x 900 window
 with the team tab open (the most expensive tab) and the clock at the fastest speed: every frame
-animates the 27-person office, and four times a second a week passes and the screen updates. Event
-cards are answered with the number keys so the clock keeps running. Vsync is off and the frame rate is
+animates the office, and four times a second a week passes and the screen updates (in the runs whose
+logs were kept, 45 to 47 weeks passed and the office had 27 people at the end). Event cards are
+answered with the number keys so the clock keeps running. Vsync is off and the frame rate is
 uncapped, so the numbers are the cost of a frame rather than the monitor's refresh. The time between
 consecutive `process_frame` signals is recorded for 12 seconds.
 

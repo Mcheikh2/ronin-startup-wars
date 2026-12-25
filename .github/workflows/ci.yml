@@ -1,0 +1,43 @@
+# Imports the project, runs the strict analyzer pass and the headless tests with Godot 4.5.1.
+#
+# Not run yet: this repository has never been pushed to a host with GitHub Actions, so this workflow
+# is untested. The same three commands do pass locally on Windows 11 with Godot 4.5.1
+# (tests/last-run.txt).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: "4.5.1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${name}.zip"
+          unzip -q godot.zip
+          chmod +x "$name"
+          echo "GODOT=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+          "./$name" --version
+
+      - name: Import the project
+        run: '"$GODOT" --headless --path . --import'
+
+      - name: Strict analyzer pass
+        run: bash tools/lint.sh
+
+      - name: Tests
+        run: '"$GODOT" --headless --path . -s res://tests/run_tests.gd'

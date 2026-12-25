@@ -10,3 +10,5 @@ Thumbs.db
 # local capture and benchmark scratch output
 /captures/
 /tests/tmp/
+# left behind if tools/lint.sh is interrupted
+/override.cfg

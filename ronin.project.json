@@ -4,35 +4,217 @@
   "code": "G04",
   "category": "game",
   "tagline": "A technology company management simulator: one developer, five years, and a Swiss-poster office full of very human mistakes.",
-  "description": "Not written yet: the project was started on 2026-12-25 and nothing is built.",
-  "problem": "Not written yet.",
-  "audience": "Not written yet.",
-  "differentiation": "Not written yet (research pending).",
-  "stack": ["Godot 4.5.1", "GDScript"],
-  "license": "MIT (code) + CC BY 4.0 (assets)",
-  "roles": ["Game economy designer", "Gameplay programmer", "Narrative designer", "Game UI designer", "Pixel artist"],
-  "status": "incomplete",
-  "status_note": "Started 2026-12-25. Plan: research; a weekly-tick economy simulation in RefCounted GDScript classes over packed arrays (cash, burn, MRR, customer segments, staff with traits/morale/burnout, work split, technical debt, bugs, incidents, servers, AI agent subscriptions and token budgets, competitors, funding, events with delayed consequences); a seeded autoplay harness to balance the outcome distribution; Swiss-poster UI with code-drawn pixel-art office; menus, settings, save/load, tutorial, tests, benchmark and capture tour.",
-  "working": [],
-  "missing": [
-    "employee hiring", "developer personalities", "salaries", "office expansion", "product development",
-    "technical debt", "code quality", "software bugs", "production incidents", "server costs",
-    "AI agent subscriptions", "token budgets", "customer acquisition", "customer churn", "funding rounds",
-    "competitors", "marketing campaigns", "company reputation", "employee burnout", "product launches", "random events",
-    "main menu", "pause menu", "settings", "save and load", "tutorial", "victory and failure", "tests", "balance harness", "benchmark", "screenshots"
+  "description": "A single-player management game made with Godot 4.5.1. You start as one developer at a kitchen table and grow a software company week by week for five in-game years: hire people with personalities and salaries, split engineering time between features, bug fixing, technical debt and operations, pay for servers and AI coding agents with monthly token budgets, price for three customer segments, market, raise money and compete with three simulated rivals. Win with $10M ARR or a sale that makes the founder's stake worth $30M; run out of cash and it is over. 40 newspaper-headline event cards with delayed consequences, a pixel-art office drawn from code in a flat Swiss-poster interface, saves, settings and a tutorial, on top of a seeded, tested simulation with a published balance report.",
+  "problem": "Reviews and forum threads about the best-known games in this genre (Startup Company, Software Inc., Startup Panic) keep raising the same complaints: the late game runs out of decisions, one strategy beats everything, and the game asks for desk placement instead of choices. The small open-source startup sims found in research model competitors as events rather than actors and publish no balance data.",
+  "audience": "Players who like management games with fewer, weightier decisions and a clear ending; people who work in software; Godot developers looking for a readable, tested example of a deterministic simulation kept apart from its rendering.",
+  "differentiation": "From research/ronin-startup-wars.md: a hard five-year clock with two different win routes (ARR, or an exit judged by the founder's own stake, so dilution matters); every lever priced (features write debt, debt slows everyone and breeds bugs and incidents, crunch costs burnout, AI agents cost tokens, debt and chaos, lean servers fail under a launch spike); rivals simulated on the same market instead of being events; AI coding agent subscriptions with token budgets, which none of the researched games model; event cards whose consequences arrive weeks later; no desk placement; Esc always closes or pauses and card choices keep a fixed order with number keys; deterministic seeds and a published, measured outcome distribution.",
+  "stack": [
+    "Godot 4.5.1",
+    "GDScript",
+    "Compatibility renderer (OpenGL 3.3)"
   ],
-  "untested": [],
-  "known_limitations": ["Godot export templates are not installed on the build machine, so the game is run from source with Godot 4.5.1."],
-  "dependencies": ["Godot 4.5.1 (standard build, no C#)"],
-  "install": "Install Godot 4.5.1 (standard). No other dependencies.",
+  "license": "MIT (code) + CC BY 4.0 (assets)",
+  "roles": [
+    "Game economy designer",
+    "Gameplay programmer",
+    "Narrative designer",
+    "Game UI designer",
+    "Pixel artist"
+  ],
+  "status": "playable-slice",
+  "status_note": "The whole game loop is built and works from source: menu, setup, five years of weekly play, event cards, saves, settings, tutorial and both endings. It was driven by input and seen working: the UI tests press the buttons, send real mouse clicks and key events and play bot-driven sessions to the end screen, and the screenshot tour played a full 252-week game in a real window through the game's handlers and key bindings (11 screenshots, all looked at). 69 tests pass. Not yet: a playtest by a person, exported builds (export templates are not installed), any platform other than Windows 11, and judging the synthesised sound by ear.",
+  "working": [
+    "Weekly simulation of 260 weeks with cash, burn, MRR/ARR and three customer segments (tests/test_sim_rules.gd: revenue, cash, customers and churn tests; bot games in tests/test_autoplay.gd)",
+    "Employee hiring from a candidate pool, job ads and desk limits (test_hiring_respects_office_desks; HIRE and POST A JOB AD pressed in test_tab_and_work_buttons_change_the_company)",
+    "Developer personalities: eight traits that change output, debt, burnout and which events happen (test_cowboys_write_more_debt_than_perfectionists, test_friday_push_needs_a_cowboy, test_junior_feature_credit_grows_the_junior)",
+    "Salaries against market expectations, raises, and underpaid people leaving (test_salary_expectations_hurt_morale_when_unpaid; test_people_leave_more_often_when_underpaid: 21 of 40 underpaid vs 3 of 40 fairly paid left within a year; RAISE pressed in the UI test)",
+    "Office expansion over five tiers (test_office_upgrade_raises_morale_and_capacity; MOVE IN pressed in the UI test)",
+    "Product development: work split, pending features, launches with hype and bugs (test_feature_work_writes_debt_and_paydown_removes_it, test_launch_ships_pending_features_with_hype_and_bugs; the LAUNCH button and the L key in UI tests)",
+    "Technical debt and code quality: debt slows velocity and lowers code quality (test_technical_debt_slows_velocity)",
+    "Software bugs: written by launches, fixed by bug work, raising churn (test_bug_fixing_removes_bugs, test_churn_rises_with_bugs_and_price)",
+    "Production incidents whose weekly chance rises with debt, hot servers and autonomous agents, costing reputation and customers (test_incidents_follow_debt_load_and_agents)",
+    "Server costs and three server plans (test_servers_scale_with_customers_and_plan; LEAN pressed in the UI test)",
+    "AI agent subscriptions with three autonomy tiers and seats (test_ai_agents_boost_until_tokens_run_out; PAIR and the seat button pressed in the UI test)",
+    "Token budgets with optional auto top-up at double price (test_auto_top_up_bills_overage, test_token_burn_empties_the_budget; budget chip and top-up box in the UI test)",
+    "Customer acquisition (test_customers_arrive_after_launch, test_marketing_and_reputation_raise_attractiveness)",
+    "Customer churn (test_churn_rises_with_bugs_and_price)",
+    "Funding rounds from pre-seed to Series C with dilution and term-sheet cards (test_term_sheet_adds_cash_and_dilutes, test_raise_needs_traction, test_valuation_rewards_growth; SELL 10% pressed in the UI test)",
+    "Competitors: three rivals with their own weekly simulation on the shared market, replaced by newcomers when they die (test_rivals_run_their_own_simulation)",
+    "Marketing budget and five campaigns (test_campaign_costs_and_boosts; budget + and START pressed in the UI test)",
+    "Company reputation (test_marketing_and_reputation_raise_attractiveness)",
+    "Employee burnout and crunch policy (test_crunch_burns_people_out; CRUNCH and NORMAL pressed in the UI test)",
+    "Random events: 40 data-driven newspaper cards with delayed consequences, including the six required humorous ones (test_event_file_is_valid, test_required_humorous_events_exist, test_every_choice_of_every_event_applies_cleanly, test_delayed_consequence_arrives_later)",
+    "Win by $10M ARR or an exit with a $30M founder stake, lose by bankruptcy, end after five years (test_arr_target_is_a_win, test_exit_win_depends_on_the_founders_stake, test_running_out_of_cash_is_bankruptcy, test_five_years_end_the_game; the tour's game ends in the ARR win)",
+    "Main menu, new-company setup with an exact day-one preview, game screen with seven tabs, board deck and final edition (test_menu_setup_and_tutorial, test_full_game_to_the_end_screen; screenshots 01 to 11)",
+    "Pause menu on Esc, quit to menu with autosave, continue (test_menu_setup_and_tutorial, test_hotkeys_drive_the_game)",
+    "Settings saved to user://settings.cfg and applied: master volume, interface size (test_settings_saved_and_applied)",
+    "Versioned JSON save and load in user://saves: three slots, autosave, F5/F9, exact round trip, damaged or newer files refused with a reason (tests/test_save_load.gd, test_save_and_load_through_the_slots)",
+    "Tutorial: six memos closed with Enter, clock held while open (test_menu_setup_and_tutorial; screenshot 03)",
+    "Keyboard and mouse: hotkeys through the InputMap, real key events through Input and real mouse clicks through the viewport (test_hotkeys_drive_the_game, test_real_mouse_clicks_and_key_presses_reach_the_game)",
+    "Progression and replayability: offices, rounds and team grow; records of finished companies; replay with the same seed (test_progression_over_time, test_ending_records_and_replay)",
+    "Deterministic seeds: the same seed and actions give the same state hash, and the screens never change the simulation (tests/test_determinism.gd, test_screens_do_not_change_the_company; the tour's weekly shadow check)",
+    "Autoplay balance harness over 200 seeds and four policies: balanced 73% wins, aggressive 9%, frugal 12%, random 0% (tools/balance.gd, docs/BALANCE.md; test_outcome_distribution_is_neither_trivial_nor_hopeless)",
+    "Every screen fits the 1600 x 900 canvas at 80, 90 and 100% interface size (test_every_screen_fits_every_interface_size)",
+    "Code-drawn pixel-art office, people and AI agent robots in a flat four-colour poster interface with the two bundled fonts (seen in all 11 screenshots)",
+    "Screenshot tour that plays a real game through the game's handlers and key bindings and checks itself against a headless copy every week (src/game/tour.gd, docs/screenshots/README.md)",
+    "Benchmarks of the weekly tick, the live frame and each tab rebuild (tools/bench.gd, docs/PERFORMANCE.md)",
+    "Strict analyzer pass with warnings as errors: 52 scripts, 0 failed (tools/lint.sh)"
+  ],
+  "missing": [],
+  "untested": [
+    "A full game played by a person: all play so far was by the tests, the bots and the screenshot tour",
+    "Linux and macOS: only Windows 11 was run",
+    "Fullscreen, exclusive fullscreen and window-size changes on a real display: the settings are saved and read back, but headless and capture runs do not apply display modes",
+    "Window sizes other than 1600 x 900 in a real window: the layout is measured headless on the 1600 x 900 canvas at each interface size",
+    "The music and SFX volume sliders: the master slider and bus are tested, the other two use the same code",
+    "How the synthesised effects and music sound: they are generated and played without errors in tests and capture runs, never judged by ear",
+    "The CI workflow (.github/workflows/ci.yml) has never run"
+  ],
+  "known_limitations": [
+    "No exported builds: Godot export templates are not installed on the build machine, so no export was attempted; the game runs from source with Godot 4.5.1",
+    "Interface sizes only 80, 90 and 100%: the screens are laid out for a 1600 x 900 canvas",
+    "At the two fast clock speeds with a big team, the open Team or News tab is rebuilt once a second, which gave one long frame of roughly 90 to 240 ms per second in the benchmark runs",
+    "English only",
+    "The developer tools market is harder: the balanced bot wins 33 of 66 games there against 56 and 57 of 67 in the other markets",
+    "All performance numbers come from one shared machine and move between runs"
+  ],
+  "dependencies": [
+    "Godot 4.5.1 standard build (installed separately, not bundled)",
+    "Archivo and Space Grotesk variable fonts (SIL OFL 1.1, bundled in assets/fonts)"
+  ],
+  "install": "Install Godot 4.5.1 (standard build), then from the project folder: godot --headless --path . --import",
   "launch": "godot --path .",
   "test_command": "godot --headless --path . -s res://tests/run_tests.gd",
-  "build": { "ran": false, "ok": false, "command": "none: export templates are not installed; the game runs from source", "artifact": null, "date": "2026-12-25" },
-  "tests": { "ran": false, "passed": 0, "failed": 0, "skipped": 0, "command": "godot --headless --path . -s res://tests/run_tests.gd", "log": "tests/last-run.txt", "date": "2026-12-25" },
-  "screenshots": [],
-  "performance": [],
+  "build": {
+    "ran": false,
+    "ok": false,
+    "command": "none: Godot export templates are not installed, so no export was attempted; the game runs from source (godot --path .)",
+    "artifact": null,
+    "date": "2026-12-25"
+  },
+  "tests": {
+    "ran": true,
+    "passed": 69,
+    "failed": 0,
+    "skipped": 0,
+    "command": "godot --headless --path . -s res://tests/run_tests.gd",
+    "log": "tests/last-run.txt",
+    "date": "2026-12-25"
+  },
+  "screenshots": [
+    {
+      "file": "docs/screenshots/01-main-menu.png",
+      "caption": "Main menu: the poster title, the founder at the kitchen table in code-drawn pixel art, the numbered menu; empty records because a capture run starts clean.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/02-new-company.png",
+      "caption": "New company: name, market (with its real starting cash, buyers, prices and investor climate), founder trait and seed; the day-one card is computed by starting the same company.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/03-tutorial-memo.png",
+      "caption": "Week one: the first of six tutorial memos, pointing at the clock controls; the game does not move while a memo is open.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/04-early-game.png",
+      "caption": "Year 1, week 19 at the kitchen table: v1.0 shipped, 57 customers, the product tab with quality, code health, bugs, technical debt and fit with each segment.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/05-event-card.png",
+      "caption": "Year 1, week 35: an event card as a newspaper front page; the cowboy founder pushes to production at 4:55 on a Friday; three numbered choices, one with delayed consequences.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/06-later-game-team.png",
+      "caption": "Year 4, week 15 in the old print works: 28 people, AI agent robots, burnout rain clouds, an incident and a customer popup; the team tab with skill, morale, burnout and salaries.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/07-market-and-rivals.png",
+      "caption": "The same week, market tab: customers per segment with this week's won and lost, churn and price, the marketing budget and campaigns, the rivals.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/08-board-deck.png",
+      "caption": "The board deck (key B): ARR against the $10M goal, the founder's stake if sold today, MRR with launch ticks, customers by segment, cash, market share against the rivals, latest headlines.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/09-pause-menu.png",
+      "caption": "Esc pauses the company: resume, save, load, settings, controls, quit to menu or desktop.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/10-settings.png",
+      "caption": "Settings from the pause menu: volumes, window mode, window size, interface size, tutorial memos, autosave.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    },
+    {
+      "file": "docs/screenshots/11-final-edition.png",
+      "caption": "The final edition: in week 252 the company passes $10M ARR; the verdict, the road there, the figures, two headlines from the run and MRR week by week.",
+      "kind": "godot",
+      "command": "\"$GODOT\" --path . --resolution 1600x900 -- --ronin-shots=\"E:/MCHEIKH - WORKSPACE/ronin-apps/games/ronin-startup-wars/docs/screenshots\""
+    }
+  ],
+  "performance": [
+    {
+      "metric": "Simulation weekly tick, mean",
+      "value": "266.4 to 379.5 us over 5 runs (p50 223 to 263 us, p95 597 to 838 us, p99 859 to 2,135 us)",
+      "method": "tools/bench.gd --sim --games=30: 30 games by the balanced bot, 6,663 weeks per run, Time.get_ticks_usec() around CompanySim.tick() alone; AMD Ryzen 9 7900X, Windows 11, Godot 4.5.1, machine shared with other builds",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Frame time of the late-game screen at the fastest speed, final code",
+      "value": "mean 1.26 ms, p50 1.00 ms, p95 1.87 ms, p99 3.13 ms, max 86.36 ms; 9,510 frames in 12 s, 18 over 33 ms",
+      "method": "tools/bench.gd --frames --seconds=12: window 1600x900, vsync off, uncapped, seed 2276 played to week 170, then the clock runs for 12 s (45 to 47 weeks and 27 people at the end in the runs whose logs were kept), team tab open, clock at 0.25 s per week; time between process_frame signals; NVIDIA RTX 5070 Ti, Compatibility renderer",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Frame time p99 before and after the once-a-second tab rebuild",
+      "value": "57.84 ms before; 3.13 to 6.92 ms in 5 runs after",
+      "method": "same frame benchmark, all runs listed in docs/PERFORMANCE.md",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Tab rebuild for a 28-person company, median of 5",
+      "value": "Team 35.2 ms build + 13.9 ms layout frame; News 23.1 + 9.0 ms; the other five tabs 3.1 to 7.7 ms build",
+      "method": "tools/bench.gd --tabs, headless, the tour company at week 170",
+      "date": "2026-12-25"
+    },
+    {
+      "metric": "Balance harness throughput",
+      "value": "119,427 simulated weeks in 41.1 s (343.9 us per week including the bots)",
+      "method": "tools/balance.gd --seeds=200, four policies, headless, Time.get_ticks_usec()",
+      "date": "2026-12-25"
+    }
+  ],
   "blockers": [],
-  "next_milestones": ["research", "simulation core with tests", "balance harness", "UI and rendering", "menus, save/load, settings, tutorial", "capture tour", "open-source package"],
-  "review": { "verdict": "not reviewed", "by": "", "date": "", "open_issues": [] },
+  "next_milestones": [
+    "Update the team and news rows in place to remove the once-a-second hitch at fast speeds",
+    "A playtest of full games by people, then a balance pass (developer tools market first)",
+    "Exported builds for Windows, Linux and macOS once export templates are installed, and a first run on Linux and macOS",
+    "Run the CI workflow on a hosted repository",
+    "Judge and tune the synthesised sound by ear",
+    "A responsive layout for interface sizes above 100%"
+  ],
+  "review": {
+    "verdict": "not reviewed",
+    "by": "",
+    "date": "",
+    "open_issues": []
+  },
   "updated": "2026-12-25"
 }

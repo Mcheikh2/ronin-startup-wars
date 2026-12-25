@@ -1,6 +1,12 @@
 ## Prints a quarterly trace of one bot-played game, for tuning and for reading how the economy moves.
 ##
 ##   godot --headless --path . -s res://tools/trace.gd -- --seed=7 --policy=balanced
+##
+## By default seed n plays market n % 3 with founder trait n % 8 and a generated company name, as in
+## the balance harness. --market=, --trait= (a number or a name such as cowboy) and --name= pick them;
+## the screenshot tour's company is:
+##
+##   godot --headless --path . -s res://tools/trace.gd -- --seed=2276 --market=0 --trait=cowboy --name="Pocket Lint Labs"
 extends SceneTree
 
 const T := preload("res://src/sim/tuning.gd")
@@ -13,6 +19,8 @@ func _initialize() -> void:
 	var game_seed := 7
 	var policy := AutoPlayer.Policy.BALANCED
 	var market := -1
+	var trait_id := -1
+	var company := ""
 	var every := 13
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
@@ -23,8 +31,13 @@ func _initialize() -> void:
 			market = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--every="):
 			every = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--trait="):
+			var wanted := arg.get_slice("=", 1).strip_edges()
+			trait_id = int(wanted) if wanted.is_valid_int() else _trait_named(wanted)
+		elif arg.begins_with("--name="):
+			company = arg.substr(arg.find("=") + 1).strip_edges()
 	var sim := CompanySim.new()
-	sim.new_game(game_seed, market if market >= 0 else game_seed % 3, "", game_seed % T.TRAIT_COUNT)
+	sim.new_game(game_seed, market if market >= 0 else game_seed % 3, company, trait_id if trait_id >= 0 else game_seed % T.TRAIT_COUNT)
 	var bot := AutoPlayer.new(policy, game_seed)
 	print("%s | %s | founder trait %s | policy %s" % [sim.company_name, T.MARKETS[sim.market_index]["name"], T.TRAIT_NAMES[sim.founder_trait], AutoPlayer.POLICY_NAMES[policy]])
 	print("week     cash      MRR   indie teams  ent  team feat  debtR bugs qual  rep   val     own  rivals(cust)")
@@ -44,3 +57,12 @@ func _initialize() -> void:
 	for n in last_news:
 		print("  [", Fmt.date(int(n["week"])), "] ", n["text"])
 	quit(0)
+
+
+## The founder trait whose name matches, ignoring case and spaces and dashes; -1 if none does.
+func _trait_named(wanted: String) -> int:
+	var key := wanted.to_lower().replace(" ", "").replace("-", "")
+	for k in T.TRAIT_NAMES.size():
+		if str(T.TRAIT_NAMES[k]).to_lower().replace(" ", "").replace("-", "") == key:
+			return k
+	return -1

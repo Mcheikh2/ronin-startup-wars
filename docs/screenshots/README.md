@@ -52,3 +52,9 @@ Every PNG was checked after the run: seven were opened and looked at, and the ot
 08, 11) are pixel-for-pixel identical to frames of the previous capture run that were opened. None is
 blank, black or half drawn. Earlier capture runs, and what was changed after looking at them, are
 described in `docs/DECISIONS.md` (section "Art direction passes").
+
+After the last code change (the save loader, the event-file check, tests and tools; not the screens) the same
+command was run once more into a scratch folder. It printed the same three lines, and the eleven
+frames were compared with these by pixel: 01, 02, 08 and 11 are identical, and the other seven differ
+only where the screen moves in real time (the scrolling news ticker, the office animation, and in 05
+the card one pixel further into its slide-in).

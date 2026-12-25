@@ -393,6 +393,99 @@ func test_real_mouse_clicks_and_key_presses_reach_the_game() -> void:
 	await _close()
 
 
+## Every kind of button in the tabs and under the work split, pressed the way a click presses it,
+## changes the company the way its label says.
+func test_tab_and_work_buttons_change_the_company() -> void:
+	await _open()
+	main.start_game(31, 0, "Button Co", T.Trait.MENTOR, false)
+	await _frames(2)
+	var g := _game()
+	var company := main.sim
+	# Under the office: the work split presets and the hours.
+	await _press(_button(g, "SHIP IT"))
+	near(company.split[CompanySim.SPLIT_FEATURES], 0.85, 0.001, "SHIP IT puts most of the time on features")
+	await _press(_button(g, "CRUNCH"))
+	t.eq(company.crunch, 2, "CRUNCH sets crunch hours")
+	await _press(_button(g, "NORMAL"))
+	t.eq(company.crunch, 1, "NORMAL sets normal hours again")
+	# 3 Team: a job ad, a hire, a raise, time off, letting go.
+	g.open_tab(2)
+	await _frames(1)
+	var cash := company.cash
+	await _press(_button(g._tab_body, "POST A JOB AD"))
+	near(company.cash, cash - T.JOB_AD_COST, 0.01, "a job ad costs what its button says")
+	await _press(_button(g._tab_body, "HIRE"))
+	t.eq(company.staff.count(), 2, "HIRE adds the candidate to the team")
+	var salary := company.staff.salary[1]
+	await _press(_button(g._tab_body, "RAISE"))
+	t.check(company.staff.salary[1] > salary, "RAISE pays the new hire more")
+	await _press(_button(g._tab_body, "REST"))
+	t.check(company.staff.leave[1] > 0, "REST sends them on time off")
+	await _press(_button(g._tab_body, "LET GO"))
+	t.eq(company.staff.count(), 2, "the first LET GO only asks")
+	await _press(_button(g._tab_body, "SURE? LET GO"))
+	t.eq(company.staff.count(), 1, "SURE? LET GO lets them go")
+	# 1 Company: a bigger office.
+	g.open_tab(0)
+	await _frames(1)
+	await _press(_button(g._tab_body, "MOVE IN"))
+	t.eq(company.office_tier, 1, "MOVE IN moves to the next office")
+	# 5 Money: a pre-seed round.
+	g.open_tab(4)
+	await _frames(1)
+	await _press(_button(g._tab_body, "SELL 10%"))
+	t.check(company.raising_weeks > 0, "SELL 10% starts pitching a round")
+	# 6 Ops: servers, agents, tokens.
+	g.open_tab(5)
+	await _frames(1)
+	await _press(_button(g._tab_body, "LEAN"))
+	t.eq(company.server_plan, 0, "LEAN picks the lean server plan")
+	await _press(_button(g._tab_body, "PAIR"))
+	t.eq(company.agent_tier, 1, "PAIR picks the middle autonomy")
+	await _press(_button(g._tab_body, "+"))
+	t.eq(company.agent_seats, 1, "+ adds an agent seat")
+	await _press(_button(g._tab_body, "10M"))
+	t.eq(company.token_budget_step, 1, "10M picks a budget of 10M tokens a month")
+	var auto := _button(g._tab_body, "Auto top-up") as CheckBox
+	t.check(auto != null, "the auto top-up box exists")
+	if auto != null:
+		auto.button_pressed = true
+		await _frames(2)
+		t.check(company.auto_topup, "ticking the box turns auto top-up on")
+	# Play to the first launch with the +1 WEEK button, answering any card on the card.
+	var guard := 0
+	while not company.can_launch().is_empty() and guard < 80 and company.outcome == CompanySim.Outcome.NONE:
+		guard += 1
+		if g.card_open():
+			await _tap("rsw_tab_1")
+			continue
+		await _press(_button(g, "+1 WEEK"))
+	t.check(company.can_launch().is_empty(), "enough features for a first launch by week %d" % company.week)
+	while g.card_open() and guard < 100:
+		guard += 1
+		await _tap("rsw_tab_1")
+	await _press(g._launch_button)
+	t.eq(company.launches, 1, "the LAUNCH button launches")
+	# 4 Market, now that there is something to sell: a price, the budget, a campaign.
+	g.open_tab(3)
+	await _frames(1)
+	var plus: Array[Button] = []
+	_buttons(g._tab_body, "+", plus)
+	t.check(plus.size() >= 4, "three price buttons and the budget button")
+	if plus.size() >= 4:
+		var step := company.price_step[0]
+		await _press(plus[0])
+		t.eq(company.price_step[0], step + 1, "+ raises the indie price one step")
+		plus.clear()
+		_buttons(g._tab_body, "+", plus)
+		await _press(plus[3])
+		t.eq(company.marketing_step, 1, "+ raises the marketing budget one step")
+	await _press(_button(g._tab_body, "START"))
+	t.eq(company.campaign_ids.size(), 1, "START runs a campaign")
+	t.check(main.sim == company, "still the same company")
+	await _close()
+
+
 func test_bot_plays_through_the_screen() -> void:
 	await _open()
 	main.start_game(2024, 0, "Bot Co", T.Trait.COWBOY, false)
