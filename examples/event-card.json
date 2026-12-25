@@ -1,0 +1,78 @@
+{
+	"format": "ronin-startup-wars-events",
+	"version": 1,
+	"events": [
+		{
+			"id": "standup_overrun",
+			"kind": "absurd",
+			"weight": 3,
+			"cooldown": 52,
+			"requires": {
+				"min_team": 4
+			},
+			"headline": "THE DAILY STANDUP HAS NOT ENDED SINCE TUESDAY",
+			"deck": "It began as fifteen minutes about blockers. It now has a recurring segment, two running jokes and a guest. Somebody has started bringing snacks, which is how you know it is permanent.",
+			"choices": [
+				{
+					"label": "Timebox it to fifteen minutes, with a kitchen timer",
+					"hint": "Grumbling, faster weeks",
+					"now": {
+						"morale_all": -2,
+						"velocity": [0.04, 4]
+					},
+					"later": []
+				},
+				{
+					"label": "Move it to a chat thread",
+					"hint": "Consequences later",
+					"now": {
+						"morale_all": 2
+					},
+					"later": [
+						{
+							"delay": [2, 5],
+							"outcomes": [
+								{
+									"p": 0.6,
+									"effects": {
+										"velocity": [-0.05, 4]
+									},
+									"headline": "THE STANDUP THREAD HAS 400 REPLIES AND A SUBPLOT"
+								},
+								{
+									"p": 0.4,
+									"effects": {
+										"morale_all": 3
+									},
+									"headline": "ASYNC STANDUPS WORK. NOBODY ADMITS TO MISSING THE MEETING"
+								}
+							]
+						}
+					]
+				},
+				{
+					"label": "Let it run. It is basically a podcast now",
+					"hint": "Slower weeks, odd fame",
+					"now": {
+						"velocity": [-0.08, 3]
+					},
+					"later": [
+						{
+							"delay": [3, 6],
+							"outcomes": [
+								{
+									"p": 1.0,
+									"effects": {
+										"reputation": 2,
+										"hype": 3
+									},
+									"headline": "OUR STANDUP IS NOW A PODCAST WITH THIRTY LOYAL LISTENERS"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

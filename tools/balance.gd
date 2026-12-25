@@ -64,7 +64,7 @@ func _initialize() -> void:
 		var market_bits := PackedStringArray()
 		for key: String in per_market.keys():
 			market_bits.append("%s %d/%d" % [key, per_market[key][1], per_market[key][0]])
-		detail.append("* **%s**: %s. Wins by market: %s." % [AutoPlayer.POLICY_NAMES[policy], AutoPlayer.POLICY_BLURBS[policy], ", ".join(market_bits)])
+		detail.append("* **%s**: %s. Wins by market: %s." % [AutoPlayer.POLICY_NAMES[policy], str(AutoPlayer.POLICY_BLURBS[policy]).trim_suffix("."), ", ".join(market_bits)])
 		print("%-10s wins %3d  arr %3d exit %3d small %3d bankrupt %3d timeout %3d  median week %d  median ARR %s" % [
 			AutoPlayer.POLICY_NAMES[policy], wins, counts[1], counts[2], counts[3], counts[4], counts[5], int(_median(end_weeks)), Fmt.money(_median(arrs))])
 	var elapsed := (Time.get_ticks_usec() - started) / 1000000.0

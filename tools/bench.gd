@@ -8,6 +8,10 @@
 ## the office, and four times a second a week passes and the screen is rebuilt. Vsync is off so the
 ## numbers show the cost of a frame, not the monitor's refresh rate:
 ##   godot --path . --resolution 1600x900 -s res://tools/bench.gd -- --frames [--seconds=12]
+##
+## What one rebuild of each tab costs for that same late company, headless (building the controls,
+## then the frame that lays them out):
+##   godot --headless --path . -s res://tools/bench.gd -- --tabs
 extends SceneTree
 
 const T := preload("res://src/sim/tuning.gd")
@@ -24,6 +28,8 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--frames"):
 		_frames.call_deferred(_arg(args, "--seconds=", 12))
+	elif args.has("--tabs"):
+		_tabs.call_deferred()
 	else:
 		_sim(_arg(args, "--games=", 30))
 		quit(0)
@@ -82,11 +88,10 @@ func _sim(games: int) -> void:
 	print("[bench] bot decisions        mean %.1f us  p50 %.1f  p95 %.1f  p99 %.1f  max %.1f" % [dec["mean"], dec["p50"], dec["p95"], dec["p99"], dec["max"]])
 
 
-func _frames(seconds: int) -> void:
+## A game controller with its own files, showing the tour's company at week 170.
+func _late_game() -> Array:
 	DirAccess.make_dir_recursive_absolute(BENCH_DIR + "/saves")
 	SaveCodec.save_dir = BENCH_DIR + "/saves"
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
 	var main := Main.new()
 	main.settings.path = BENCH_DIR + "/settings.cfg"
 	main.records.path = BENCH_DIR + "/records.json"
@@ -100,6 +105,50 @@ func _frames(seconds: int) -> void:
 	while sim.has_pending_card():
 		sim.resolve_card(bot.choose(sim))
 	main._begin(sim, false)
+	return [main, sim, bot]
+
+
+func _tabs() -> void:
+	var made := _late_game()
+	var main: Main = made[0]
+	var sim: CompanySim = made[1]
+	for i in 5:
+		await process_frame
+	var g = main.game()
+	print("[bench] Godot %s, %s, week %d, %d people, %d headlines" % [Engine.get_version_info()["string"], OS.get_processor_name(), sim.week, sim.staff.count(), sim.news.size()])
+	for tab in 7:
+		g.open_tab(tab)
+		await process_frame
+		await process_frame
+		var build := PackedFloat64Array()
+		var layout := PackedFloat64Array()
+		for k in 5:
+			var t0 := Time.get_ticks_usec()
+			g._rebuild_tab()
+			var t1 := Time.get_ticks_usec()
+			await process_frame
+			var t2 := Time.get_ticks_usec()
+			build.append(float(t1 - t0) / 1000.0)
+			layout.append(float(t2 - t1) / 1000.0)
+			await process_frame
+		var b := _stats(build)
+		var l := _stats(layout)
+		print("[bench] tab %d %-8s build median %.1f ms (max %.1f), next frame median %.1f ms (max %.1f)" % [tab + 1, g.TAB_NAMES[tab], b["p50"], b["max"], l["p50"], l["max"]])
+	main.audio.stop_all()
+	main.queue_free()
+	for i in 3:
+		await process_frame
+	await create_timer(0.25).timeout
+	quit(0)
+
+
+func _frames(seconds: int) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var made := _late_game()
+	var main: Main = made[0]
+	var sim: CompanySim = made[1]
+	var bot: AutoPlayer = made[2]
 	main.game().open_tab(2)
 	for i in 30:
 		await process_frame

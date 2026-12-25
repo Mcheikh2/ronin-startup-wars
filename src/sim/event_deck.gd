@@ -58,8 +58,12 @@ static func _load() -> void:
 
 ## Checks the whole file against the known keys. Returns a list of problems (empty when valid).
 static func validate() -> PackedStringArray:
+	return validate_text(FileAccess.get_file_as_string(PATH))
+
+
+## Checks event data in the events.json format: the game's own file, or a modder's (see examples/).
+static func validate_text(text: String) -> PackedStringArray:
 	var problems := PackedStringArray()
-	var text := FileAccess.get_file_as_string(PATH)
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		problems.append("events.json is not a JSON object")

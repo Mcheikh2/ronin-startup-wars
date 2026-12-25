@@ -83,6 +83,20 @@ func test_event_file_is_valid() -> void:
 	t.check(EventDeck.all().size() >= 30, "at least 30 cards (have %d)" % EventDeck.all().size())
 
 
+
+## The example card for modders (examples/event-card.json) uses the same format and passes the same checks.
+func test_example_event_card_is_valid() -> void:
+	var text := FileAccess.get_file_as_string("res://examples/event-card.json")
+	t.check(not text.is_empty(), "the example file exists")
+	var problems := EventDeck.validate_text(text)
+	t.eq(problems.size(), 0, "the example card is valid: %s" % ", ".join(problems))
+	var parsed: Dictionary = JSON.parse_string(text)
+	var ids := PackedStringArray()
+	for e: Variant in parsed["events"]:
+		ids.append(str((e as Dictionary)["id"]))
+	for id in ids:
+		t.check(EventDeck.get_def(id).is_empty(), "the example id %s is not already in the game" % id)
+
 func test_required_humorous_events_exist() -> void:
 	for id: String in REQUIRED:
 		var def := EventDeck.get_def(id)
