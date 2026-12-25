@@ -116,7 +116,7 @@ func focus_first() -> void:
 func _on_continue() -> void:
 	var why: String = main.load_from("autosave")
 	if not why.is_empty():
-		main.open_slots(false, "The autosave could not be loaded: %s" % why)
+		main.open_slots(false, "Could not continue. %s" % why)
 
 
 ## Flat poster shapes behind the type: the ink field, the orange sun, the green floor.
