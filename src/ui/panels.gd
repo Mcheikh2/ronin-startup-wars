@@ -313,10 +313,13 @@ func _person_row(i: int) -> Control:
 		if gap > 500.0:
 			right.add_child(UI.caps("WANTS %s" % Fmt.money(s.expect[i]), 10, P.ORANGE_DARK))
 		var row := UI.hbox(4)
-		var raise := UI.game_button("RAISE", func() -> void: screen.act(sim.give_raise.bind(i)), "ChipButton")
+		# At the fast clock speeds this tab can be up to a second old, and people may have left
+		# since: the buttons find their person by uid when pressed, never by the row's old index.
+		var uid := s.uids[i]
+		var raise := UI.game_button("RAISE", func() -> void: screen.act(func() -> String: return sim.give_raise(sim.staff.index_of(uid))), "ChipButton")
 		raise.tooltip_text = "Pay +10% or what they expect, whichever is more"
 		row.add_child(raise)
-		var off := UI.game_button("REST", func() -> void: screen.act(sim.give_time_off.bind(i)), "ChipButton")
+		var off := UI.game_button("REST", func() -> void: screen.act(func() -> String: return sim.give_time_off(sim.staff.index_of(uid))), "ChipButton")
 		off.tooltip_text = "A week off: -15 burnout, no output this week"
 		off.disabled = s.leave[i] > 0
 		row.add_child(off)
@@ -338,6 +341,15 @@ func _on_fire(uid: int) -> void:
 	_armed_fire = uid
 	_armed_until = Time.get_ticks_msec() + 4000
 	screen.refresh()
+
+
+## Hires the candidate a card showed, found by name and looks; "" when hired, otherwise why not.
+func _hire_shown(who_name: String, who_looks: int) -> String:
+	var s := sim.candidates
+	for k in s.count():
+		if s.names[k] == who_name and s.looks[k] == who_looks:
+			return sim.hire(k)
+	return "%s is no longer looking: the candidates have changed" % who_name
 
 
 func _mini_meter(caption: String, value01: float, color: Color) -> Control:
@@ -376,7 +388,12 @@ func _candidate_card(c: int) -> Control:
 	var row := UI.hbox(8)
 	row.add_child(UI.num("%s / yr" % Fmt.money(s.salary[c]), 15))
 	row.add_child(UI.spacer())
-	var hire := UI.game_button("HIRE", func() -> void: screen.act(sim.hire.bind(c), "hire"), "GreenButton")
+	# The candidates are replaced every few weeks, and this card may be up to a second old at the
+	# fast clock speeds: the button hires the person on the card or nobody, never whoever now has
+	# the card's place in the list.
+	var who_name := s.names[c]
+	var who_looks := s.looks[c]
+	var hire := UI.game_button("HIRE", func() -> void: screen.act(func() -> String: return _hire_shown(who_name, who_looks), "hire"), "GreenButton")
 	var why := ""
 	if sim.headcount() >= sim.desks():
 		why = "No free desk: move to a bigger office first"

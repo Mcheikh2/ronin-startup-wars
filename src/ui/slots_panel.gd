@@ -9,6 +9,7 @@ const SaveCodec := preload("res://src/sim/save_codec.gd")
 
 var main  # the game controller
 var saving := false
+var note := ""  # shown under the slots when the panel opens (why a load just failed)
 var _box: VBoxContainer
 var _first: Button
 var _note: Label
@@ -27,7 +28,7 @@ func _build() -> void:
 		slots.append("autosave")
 	for slot: String in slots:
 		_box.add_child(_slot_row(slot))
-	_note = UI.para("", 15, P.ORANGE_DARK)
+	_note = UI.para(note, 15, P.ORANGE_DARK)
 	_box.add_child(_note)
 	var back := UI.button("BACK  ESC", main.close_overlay, "InkButton")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_END

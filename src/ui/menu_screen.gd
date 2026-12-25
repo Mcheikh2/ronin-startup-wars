@@ -62,6 +62,8 @@ func _ready() -> void:
 	if main.has_autosave():
 		var info := SaveCodec.describe(SaveCodec.slot_path("autosave"))
 		var sub := "%s, %s" % [str(info.get("company", "?")), Fmt.date(int(info.get("week", 0)))] if not info.is_empty() else ""
+		if info.has("broken"):
+			sub = "Unreadable file"
 		_item(right, n, "CONTINUE", sub, _on_continue)
 		n += 1
 	_item(right, n, "NEW COMPANY", "Market, founder, seed", main.show_setup)
@@ -109,8 +111,12 @@ func focus_first() -> void:
 		_first.grab_focus()
 
 
+## Loads the autosave. When it cannot be loaded (damaged, written by a newer version, or its
+## company has ended), the load screen opens and says why, instead of the button doing nothing.
 func _on_continue() -> void:
-	main.load_from("autosave")
+	var why: String = main.load_from("autosave")
+	if not why.is_empty():
+		main.open_slots(false, "The autosave could not be loaded: %s" % why)
 
 
 ## Flat poster shapes behind the type: the ink field, the orange sun, the green floor.

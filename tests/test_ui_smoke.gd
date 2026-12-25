@@ -608,6 +608,30 @@ func test_save_and_load_through_the_slots() -> void:
 	await _close()
 
 
+## Found in review: CONTINUE on a damaged autosave did nothing at all. It now opens the load
+## screen and says what is wrong.
+func test_continue_with_a_damaged_autosave_says_why() -> void:
+	await _open()
+	var sim := CompanySim.new()
+	sim.new_game(5, 0, "Damaged Co", T.Trait.MENTOR)
+	var data: Dictionary = JSON.parse_string(SaveCodec.to_json(sim))
+	(data["sim"] as Dictionary)["market_index"] = 99
+	data.erase("exact")
+	var f := FileAccess.open(SaveCodec.slot_path("autosave"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(data))
+	f.close()
+	main.show_menu()
+	await _frames(2)
+	var cont := _button(main.screen, "CONTINUE")
+	t.check(cont != null, "the menu offers to continue the autosave")
+	await _press(cont)
+	t.check(main.sim == null and main.screen_kind == Main.Screen.MENU, "a damaged autosave starts no game")
+	var slots := main.top_overlay() as SlotsPanel
+	t.check(slots != null and not slots.saving, "CONTINUE opens the load screen instead")
+	t.check(slots != null and _has_label(slots, "market_index"), "and the load screen says what is wrong")
+	await _close()
+
+
 func test_ending_records_and_replay() -> void:
 	await _open()
 	main.start_game(9, 1, "Doomed Co", T.Trait.HYPE_MACHINE, false)
@@ -662,6 +686,57 @@ func test_fast_clock_rebuilds_the_tab_at_most_once_a_second() -> void:
 	main.paused = false
 	main.advance_week()
 	t.check(not g._tab_dirty, "at normal speed every week rebuilds the tab")
+	main.paused = true
+	await _close()
+
+
+## Added in review: at the fast speeds the team tab can be a second old. Its buttons must act on
+## the person they show: before the fix, HIRE on a card hired whoever had taken the card's place
+## when the candidates were replaced, and RAISE and REST went to the row's old index.
+func test_buttons_on_a_waiting_tab_act_on_the_person_shown() -> void:
+	await _open()
+	main.start_game(777, 1, "Stale Tab Inc", T.Trait.PERFECTIONIST, false)
+	await _frames(2)
+	var g := _game()
+	g.open_tab(2)
+	await _frames(1)
+	var hires: Array[Button] = []
+	_buttons(g, "HIRE", hires)
+	t.check(not hires.is_empty(), "the team tab shows candidates")
+	if hires.is_empty():
+		await _close()
+		return
+	var shown_name: String = main.sim.candidates.names[0]
+	t.check(_has_label(hires[0].get_parent().get_parent(), shown_name), "the first card shows the first candidate")
+	main.speed = 3
+	main.paused = false
+	while main.sim.week < T.CANDIDATE_REFRESH_WEEKS:
+		main.advance_week()
+	t.check(g._tab_dirty, "the tab is waiting for its next rebuild")
+	t.check(main.sim.candidates.names[0] != shown_name, "the candidates were replaced while the tab waited")
+	var team_before := main.sim.staff.count()
+	hires[0].pressed.emit()
+	await _frames(1)
+	t.eq(main.sim.staff.count(), team_before, "nobody the card did not show is hired")
+	# A hire from a fresh card, then a waiting tab whose rows moved: RAISE goes to the person shown.
+	main.paused = true
+	g.open_tab(2)
+	hires.clear()
+	_buttons(g, "HIRE", hires)
+	hires[0].pressed.emit()
+	await _frames(1)
+	t.eq(main.sim.staff.count(), team_before + 1, "a hire from a fresh card works")
+	var hired_uid: int = main.sim.staff.uids[1]
+	g.open_tab(2)
+	await _frames(1)
+	var raises: Array[Button] = []
+	_buttons(g, "RAISE", raises)
+	main.sim.staff.remove_at(1)
+	main.sim.staff.add(hired_uid + 50, "Someone Else", T.ROLE_ENGINEER, T.Trait.MENTOR, 0.5, 90000.0, 1)
+	var other_salary: float = main.sim.staff.salary[1]
+	raises[0].pressed.emit()
+	await _frames(1)
+	t.eq(main.sim.staff.salary[1], other_salary, "RAISE on a row whose person has gone raises nobody else")
 	main.paused = true
 	await _close()
 

@@ -388,10 +388,11 @@ func open_settings() -> void:
 	push_overlay(s)
 
 
-func open_slots(saving: bool) -> void:
+func open_slots(saving: bool, note: String = "") -> void:
 	var s := SlotsPanel.new()
 	s.main = self
 	s.saving = saving
+	s.note = note
 	push_overlay(s)
 
 
