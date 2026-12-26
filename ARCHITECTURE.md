@@ -214,8 +214,14 @@ actions. `tools/balance.gd` plays each over many seeds and writes `docs/BALANCE.
 (which may be coroutines), and the exit code is 1 when anything fails. A Godot 4.5 `Logger` catches
 every engine error and warning during a test and fails that test, and a watchdog stops a test that
 hangs. The UI suite drives the real controller (button signals, the InputMap, and real mouse and key
-events) with its files redirected to `user://test_ui/`, and measures that every screen fits every
-interface size. `tools/lint.sh` loads every script with the analyzer's warnings raised to errors.
+events) with its settings, records and saves in the run's scratch folder, and measures that every
+screen fits every interface size. `tools/lint.sh` loads every script with the analyzer's warnings
+raised to errors.
+
+Every file a test writes goes to `t.scratch`, a new folder for the run under the project's `.scratch/`
+(`tests/scratch.gd`; ignored by git and by Godot), which the runner deletes at the end. The runner
+also lists the game's user folder (`user://`, without Godot's own `logs/`) before and after the run
+and fails the run if anything there changed, so a test can never touch a player's files.
 
 ## Screenshots
 

@@ -9,10 +9,13 @@ Thumbs.db
 *.tmp
 # local capture and benchmark scratch output
 /captures/
-/tests/tmp/
+# test and benchmark runs: one folder per run, deleted when the run ends (tests/scratch.gd)
+/.scratch/
 # left behind if tools/lint.sh is interrupted
 /override.cfg
 # Godot runs through tools/godot-iso.sh keep editor settings, caches and user:// data here
 .godot-home/
 # wave-2 scratch: fresh clones of the import trials (tests/import_trials.sh)
 /.wave2/
+# wave-3 scratch of the fix agent (logs, Godot homes and probes of its runs)
+/.wave3/

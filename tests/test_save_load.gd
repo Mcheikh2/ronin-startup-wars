@@ -6,9 +6,13 @@ const CompanySim := preload("res://src/sim/company_sim.gd")
 const AutoPlayer := preload("res://src/sim/autoplayer.gd")
 const SaveCodec := preload("res://src/sim/save_codec.gd")
 
-const TEST_PATH := "user://saves/test_roundtrip.json"
-
 var t
+
+
+## The file of the slot test, in the run's scratch folder: never in the game's user folder, where
+## a player's saves are.
+func _test_path() -> String:
+	return str(t.scratch).path_join("saves/test_roundtrip.json")
 
 
 func _company(weeks: int, game_seed: int = 9) -> CompanySim:
@@ -70,18 +74,19 @@ func test_open_card_and_queue_survive_saving() -> void:
 
 func test_file_slots_save_and_load() -> void:
 	var sim := _company(40)
-	t.eq(SaveCodec.save_file(sim, TEST_PATH), OK, "writes the file")
-	t.check(FileAccess.file_exists(TEST_PATH), "file exists in user://saves")
-	var info := SaveCodec.describe(TEST_PATH)
+	var path := _test_path()
+	t.eq(SaveCodec.save_file(sim, path), OK, "writes the file")
+	t.check(FileAccess.file_exists(path), "file exists in the run's scratch folder")
+	var info := SaveCodec.describe(path)
 	t.eq(str(info.get("company", "")), "Round Trip Ltd", "the slot shows the company name")
 	t.eq(int(info.get("week", -1)), sim.week, "and the week")
 	t.eq(int(info.get("version", -1)), T.SAVE_VERSION, "and the format version")
-	var result := SaveCodec.load_file(TEST_PATH)
+	var result := SaveCodec.load_file(path)
 	t.check(bool(result["ok"]), "loads from disk")
 	if bool(result["ok"]):
 		t.eq((result["sim"] as CompanySim).state_hash(), sim.state_hash(), "same company from disk")
-	DirAccess.remove_absolute(TEST_PATH)
-	t.check(not bool(SaveCodec.load_file(TEST_PATH)["ok"]), "an empty slot reports an error instead of crashing")
+	DirAccess.remove_absolute(path)
+	t.check(not bool(SaveCodec.load_file(path)["ok"]), "an empty slot reports an error instead of crashing")
 
 
 func test_hand_edited_numbers_win_over_the_exact_copy() -> void:

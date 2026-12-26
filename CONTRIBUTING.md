@@ -64,6 +64,11 @@ method named `test_*` that calls `t.check(condition, "what should be true")` or
 `t.eq(actual, expected, "...")`; UI tests may `await`. Run one suite with
 `-- --only=<part of its file name>`.
 
+A test that writes a file puts it under `t.scratch`, the run's own scratch folder (a new folder in
+`.scratch/`, deleted when the run ends; `tests/scratch.gd`), never in `user://`: the runner lists the
+game's user folder before and after the run and fails a run that changed it. The UI harness already
+points the game's settings, records, saves and capture folder there.
+
 ## Event cards
 
 Cards are data in `data/events.json`. [examples/README.md](examples/README.md) explains the format

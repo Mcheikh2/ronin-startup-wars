@@ -12,8 +12,9 @@ Ronin: Startup Wars is a single-player game that runs locally.
   accounts or update checks. It starts no other programs.
 - **Files it writes**, all inside Godot's user data folder for the game (see the README's
   Configuration section): `settings.cfg`, `saves/*.json`, `records.json`, and `capture/` only while
-  the screenshot tour runs. The tests write to `user://test_ui/`, and the frame benchmark to
-  `user://bench/`.
+  the screenshot tour runs. The tests and the benchmarks write only in a scratch folder of their own
+  under `.scratch/` in the project, deleted at the end of each run; a test run that changes anything
+  in the user data folder fails.
 - **Files it reads**: its own project files, and the files above.
 
 ## Save files

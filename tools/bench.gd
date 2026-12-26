@@ -20,8 +20,11 @@ const AutoPlayer := preload("res://src/sim/autoplayer.gd")
 const SaveCodec := preload("res://src/sim/save_codec.gd")
 const Main := preload("res://src/game/main.gd")
 const Tour := preload("res://src/game/tour.gd")
+const Scratch := preload("res://tests/scratch.gd")
 
-const BENCH_DIR := "user://bench"
+## The benchmark's own settings, records and saves: a new folder in the project's .scratch/, deleted
+## at the end, so a benchmark never writes in the game's user folder.
+var bench_dir := ""
 
 
 func _initialize() -> void:
@@ -90,11 +93,12 @@ func _sim(games: int) -> void:
 
 ## A game controller with its own files, showing the tour's company at week 170.
 func _late_game() -> Array:
-	DirAccess.make_dir_recursive_absolute(BENCH_DIR + "/saves")
-	SaveCodec.save_dir = BENCH_DIR + "/saves"
+	bench_dir = Scratch.make("bench")
+	DirAccess.make_dir_recursive_absolute(bench_dir + "/saves")
+	SaveCodec.save_dir = bench_dir + "/saves"
 	var main := Main.new()
-	main.settings.path = BENCH_DIR + "/settings.cfg"
-	main.records.path = BENCH_DIR + "/records.json"
+	main.settings.path = bench_dir + "/settings.cfg"
+	main.records.path = bench_dir + "/records.json"
 	main.settings.autosave = false
 	root.add_child(main)
 	var sim := CompanySim.new()
@@ -134,12 +138,7 @@ func _tabs() -> void:
 		var b := _stats(build)
 		var l := _stats(layout)
 		print("[bench] tab %d %-8s build median %.1f ms (max %.1f), next frame median %.1f ms (max %.1f)" % [tab + 1, g.TAB_NAMES[tab], b["p50"], b["max"], l["p50"], l["max"]])
-	main.audio.stop_all()
-	main.queue_free()
-	for i in 3:
-		await process_frame
-	await create_timer(0.25).timeout
-	quit(0)
+	await _finish(main)
 
 
 func _frames(seconds: int) -> void:
@@ -185,9 +184,17 @@ func _frames(seconds: int) -> void:
 		if d > 1000.0 / 30.0:
 			over_30 += 1
 	print("[bench] frames slower than 16.7 ms: %d; slower than 33.3 ms: %d" % [over_60, over_30])
+	await _finish(main)
+
+
+## Closes the game, deletes the benchmark's scratch folder and quits.
+func _finish(main: Main) -> void:
 	main.audio.stop_all()
 	main.queue_free()
 	for i in 3:
 		await process_frame
 	await create_timer(0.25).timeout
+	SaveCodec.save_dir = SaveCodec.DEFAULT_SAVE_DIR
+	if not bench_dir.is_empty():
+		Scratch.remove_tree(bench_dir)
 	quit(0)

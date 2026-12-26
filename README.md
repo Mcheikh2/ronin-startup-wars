@@ -185,6 +185,16 @@ round trip and damaged saves, bot play over many seeds, and the real screens dri
 keys and the input map (including every screen at every interface size). Any engine error or
 warning during a test fails it. The last run's output is in [tests/last-run.txt](tests/last-run.txt).
 
+The tests keep the files they write (settings, records, save slots) in a new folder under `.scratch/`
+in the project, which the run deletes when it ends; the benchmarks do the same. They never touch the
+game's user folder, where your own settings and saves are: the runner lists that folder before and
+after the run, and fails the run if anything in it was added, changed or removed. Godot itself still
+writes its log to the user folder's `logs/` on every run, as it does when you play. To keep a test run
+out of the user folder altogether, give Godot an absolute path for its log, for example
+`godot --headless --path . --log-file "/tmp/startup-wars-tests.log" -s res://tests/run_tests.gd`
+(a relative path makes Godot create that folder inside the user folder). Give the tests another
+scratch place with `-- --scratch=<absolute folder>`.
+
 | Tool | Command |
 |---|---|
 | Balance report | `godot --headless --path . -s res://tools/balance.gd -- --seeds=200 --out=docs/BALANCE.md` |

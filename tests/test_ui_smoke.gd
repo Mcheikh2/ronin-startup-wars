@@ -5,7 +5,8 @@
 ## engine or script error, so these also catch runtime errors in screens a headless run would not
 ## draw.
 ##
-## Settings, records and save slots go to user://test_ui/, never to the player's own files.
+## Settings, records, save slots and capture files go to test_ui/ in the run's scratch folder,
+## never to the game's user folder, where a player's own files live.
 extends RefCounted
 
 const T := preload("res://src/sim/tuning.gd")
@@ -23,9 +24,7 @@ const SlotsPanel := preload("res://src/ui/slots_panel.gd")
 const HelpPanel := preload("res://src/ui/help_panel.gd")
 const EndScreen := preload("res://src/ui/end_screen.gd")
 const Settings := preload("res://src/game/settings.gd")
-
-const TEST_DIR := "user://test_ui"
-const TEST_SAVES := "user://test_ui/saves"
+const Scratch := preload("res://tests/scratch.gd")
 
 var t  # the runner (a SceneTree)
 var main: Main
@@ -34,14 +33,24 @@ var _orphans_before := 0
 
 # --- Harness ----------------------------------------------------------------------------------------
 
+## The game's files during a test: test_ui/ in the run's scratch folder.
+func _dir() -> String:
+	return str(t.scratch).path_join("test_ui")
+
+
+func _saves() -> String:
+	return _dir().path_join("saves")
+
+
 func _open() -> void:
 	_wipe()
-	DirAccess.make_dir_recursive_absolute(TEST_SAVES)
-	SaveCodec.save_dir = TEST_SAVES
+	DirAccess.make_dir_recursive_absolute(_saves())
+	SaveCodec.save_dir = _saves()
 	_orphans_before = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	main = Main.new()
-	main.settings.path = TEST_DIR + "/settings.cfg"
-	main.records.path = TEST_DIR + "/records.json"
+	main.settings.path = _dir() + "/settings.cfg"
+	main.records.path = _dir() + "/records.json"
+	main.capture_dir = _dir() + "/capture"
 	t.root.add_child(main)
 	await _frames(2)
 
@@ -63,14 +72,7 @@ func _close() -> void:
 
 
 func _wipe() -> void:
-	for dir_path: String in [TEST_SAVES, TEST_DIR]:
-		var d := DirAccess.open(dir_path)
-		if d == null:
-			continue
-		for f in d.get_files():
-			d.remove(f)
-	DirAccess.remove_absolute(TEST_SAVES)
-	DirAccess.remove_absolute(TEST_DIR)
+	Scratch.remove_tree(_dir())
 
 
 func _frames(n: int) -> void:
@@ -546,7 +548,7 @@ func test_settings_saved_and_applied() -> void:
 		near(main.settings.ui_scale, 0.8, 0.001, "interface size option")
 		near(t.root.content_scale_factor, 0.8, 0.001, "interface size applied to the window")
 		var cfg := ConfigFile.new()
-		t.eq(cfg.load(TEST_DIR + "/settings.cfg"), OK, "settings written to disk")
+		t.eq(cfg.load(_dir() + "/settings.cfg"), OK, "settings written to disk")
 		near(float(cfg.get_value("audio", "master", -1.0)), 0.4, 0.001, "saved master volume")
 		near(float(cfg.get_value("display", "ui_scale", -1.0)), 0.8, 0.001, "saved interface size")
 		var bus := AudioServer.get_bus_index("Master")
@@ -555,7 +557,7 @@ func test_settings_saved_and_applied() -> void:
 	t.eq(main.overlay_count(), 0, "Esc closes settings")
 	# A fresh controller reads the file back.
 	var again := Main.new()
-	again.settings.path = TEST_DIR + "/settings.cfg"
+	again.settings.path = _dir() + "/settings.cfg"
 	again.settings.load_file()
 	near(again.settings.master, 0.4, 0.001, "settings load on the next start")
 	again.free()
@@ -649,7 +651,7 @@ func test_ending_records_and_replay() -> void:
 		t.check(str(road[road.size() - 1]["text"]).begins_with("RUNS OUT OF MONEY"), "the road ends with the money running out")
 	t.check(_has_label(main.screen, "THE ROAD HERE"), "the verdict block shows the road")
 	t.eq(main.records.games, 1, "the record counts the company")
-	t.check(FileAccess.file_exists(TEST_DIR + "/records.json"), "records written")
+	t.check(FileAccess.file_exists(_dir() + "/records.json"), "records written")
 	await _press(_button(main.screen, "BOARD DECK"))
 	t.check(main.top_overlay() is BoardDeck, "the board deck opens from the end screen")
 	await _tap("rsw_menu")
@@ -742,12 +744,17 @@ func test_buttons_on_a_waiting_tab_act_on_the_person_shown() -> void:
 
 
 ## The screenshot tour never reads or writes the player's settings, records or saves, and ignores the mouse.
+## (The test points the capture folder at its scratch folder, so it leaves the game's user folder alone.)
 func test_capture_runs_keep_the_players_files() -> void:
+	t.check(Main.CAPTURE_DIR.begins_with("user://") and Main.CAPTURE_DIR != "user://", "a capture run has a folder of its own in the game's user folder")
+	t.check(not Main.CAPTURE_DIR.path_join("x").begins_with(SaveCodec.DEFAULT_SAVE_DIR + "/"), "apart from the player's saves")
 	await _open()
+	t.eq(main.capture_dir, _dir() + "/capture", "the test's capture folder is in its scratch folder")
 	main._isolate_capture()
-	t.check(main.settings.path.begins_with(Main.CAPTURE_DIR + "/"), "capture settings live in user://capture")
-	t.check(main.records.path.begins_with(Main.CAPTURE_DIR + "/"), "capture records live in user://capture")
-	t.check(SaveCodec.save_dir.begins_with(Main.CAPTURE_DIR + "/"), "capture saves live in user://capture")
+	t.check(main.settings.path.begins_with(main.capture_dir + "/"), "capture settings live in the capture folder")
+	t.check(main.records.path.begins_with(main.capture_dir + "/"), "capture records live in the capture folder")
+	t.check(SaveCodec.save_dir.begins_with(main.capture_dir + "/"), "capture saves live in the capture folder")
+	t.check(main.settings.path != Settings.DEFAULT_PATH, "not the player's settings file")
 	t.check(main.get_viewport().gui_disable_input, "the real mouse cannot hover the capture")
 	t.check(DirAccess.dir_exists_absolute(SaveCodec.save_dir), "the capture save folder exists")
 	main.get_viewport().gui_disable_input = false

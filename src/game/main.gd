@@ -59,6 +59,8 @@ var sim: CompanySim
 var paused := true
 var speed := 1
 var capture_mode := false
+## Folder of a capture run's files (CAPTURE_DIR); the tests point it at their scratch folder.
+var capture_dir := CAPTURE_DIR
 var _accum := 0.0
 var _overlays: Array[Control] = []
 var _last_news := 0
@@ -113,10 +115,10 @@ func _capture_enabled() -> bool:
 ## through the input map; the real mouse is ignored, so a cursor resting on the window cannot hover
 ## a button or raise a tooltip in the screenshots.
 func _isolate_capture() -> void:
-	settings.path = CAPTURE_DIR + "/settings.cfg"
-	records.path = CAPTURE_DIR + "/records.json"
-	SaveCodec.save_dir = CAPTURE_DIR + "/saves"
-	for dir_path: String in [SaveCodec.save_dir, CAPTURE_DIR]:
+	settings.path = capture_dir + "/settings.cfg"
+	records.path = capture_dir + "/records.json"
+	SaveCodec.save_dir = capture_dir + "/saves"
+	for dir_path: String in [SaveCodec.save_dir, capture_dir]:
 		var d := DirAccess.open(dir_path)
 		if d != null:
 			for f in d.get_files():
