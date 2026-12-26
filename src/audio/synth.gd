@@ -3,6 +3,10 @@
 extends RefCounted
 
 const RATE := 22050
+## Every note and noise burst fades out over its last RELEASE samples (3 ms). Notes used to stop
+## while still ringing, a step to silence of up to 0.096 of full scale (the alarm's square notes),
+## which is heard as a click at the end of the note.
+const RELEASE := 66
 
 
 static func to_wav(samples: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
@@ -30,15 +34,17 @@ static func _buffer(seconds: float) -> PackedFloat32Array:
 
 static func _note(buf: PackedFloat32Array, start: float, freq: float, length: float, amp: float, shape: String, decay: float) -> void:
 	var s0 := int(start * RATE)
-	var count := int(length * RATE)
+	# A note that would run past the end of the buffer ends with it, faded out like any other.
+	var count := mini(int(length * RATE), buf.size() - s0)
+	var fade_from := count - RELEASE
 	var phase := 0.0
 	var step := freq / RATE
 	for i in count:
 		var idx := s0 + i
-		if idx >= buf.size():
-			break
 		var t := float(i) / RATE
-		var env := exp(-t * decay) * minf(1.0, float(i) / 40.0)
+		# Before the release, rel is exactly 1.0: those samples are the same as they always were.
+		var rel := 1.0 if i < fade_from else float(count - 1 - i) / RELEASE
+		var env := exp(-t * decay) * minf(1.0, float(i) / 40.0) * rel
 		var v := 0.0
 		match shape:
 			"square":
@@ -62,16 +68,16 @@ static func _noise(buf: PackedFloat32Array, start: float, length: float, amp: fl
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var s0 := int(start * RATE)
-	var count := int(length * RATE)
+	var count := mini(int(length * RATE), buf.size() - s0)
+	var fade_from := count - RELEASE
 	var last := 0.0
 	for i in count:
 		var idx := s0 + i
-		if idx >= buf.size():
-			break
 		var t := float(i) / RATE
 		var white := rng.randf_range(-1.0, 1.0)
 		last = last * 0.35 + white * 0.65
-		buf[idx] += (white - last) * exp(-t * decay) * amp
+		var rel := 1.0 if i < fade_from else float(count - 1 - i) / RELEASE
+		buf[idx] += (white - last) * exp(-t * decay) * amp * rel
 
 
 static func midi(note: int) -> float:
