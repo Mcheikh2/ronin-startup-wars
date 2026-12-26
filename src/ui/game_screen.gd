@@ -21,9 +21,10 @@ const EventDeck := preload("res://src/sim/event_deck.gd")
 const TAB_NAMES := ["COMPANY", "PRODUCT", "TEAM", "MARKET", "MONEY", "OPS", "NEWS"]
 ## Width of the tab column; the office, numbers and work panel take the rest.
 const RIGHT_COLUMN := 610
-## While the clock runs fast, the weekly refresh rebuilds the open tab at most this often. A big
-## team tab costs tens of milliseconds to rebuild (see docs/PERFORMANCE.md); at four weeks a second
-## nobody reads it anyway. Paused, stepping, at normal speed or after a click it is rebuilt at once.
+## While the clock runs fast, the weekly refresh brings the open tab up to date at most this often.
+## A full rebuild of a big tab cost tens of milliseconds (see docs/PERFORMANCE.md; the team and news
+## tabs are now updated in place instead); at four weeks a second nobody reads it anyway. Paused,
+## stepping, at normal speed or after a click it is brought up to date at once.
 const TAB_REBUILD_MSEC := 1000
 const PRESETS := [
 	["SHIP IT", [0.85, 0.05, 0.05, 0.05]],
@@ -417,10 +418,15 @@ func open_tab(k: int) -> void:
 	_rebuild_tab()
 
 
-func _rebuild_tab() -> void:
+## Brings the open tab up to date. The team and news tabs are updated in place once built (their
+## rows are kept and changed); the others, and every tab when `full`, are built again from scratch.
+func _rebuild_tab(full: bool = false) -> void:
 	_tab_dirty = false
 	_tab_built_msec = Time.get_ticks_msec()
+	if not full and panels.update_in_place(_tab_body, tab_index):
+		return
 	var keep := _tab_scroll.scroll_vertical
+	panels.forget_live()
 	UI.clear(_tab_body)
 	match tab_index:
 		0:

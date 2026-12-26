@@ -564,6 +564,46 @@ func test_settings_saved_and_applied() -> void:
 	await _close()
 
 
+## Added in wave 3: the music and effects sliders, which the review listed as never exercised (the
+## tests only moved the master slider).
+func test_music_and_effects_sliders_set_their_buses() -> void:
+	await _open()
+	await _press(_button(main.screen, "SETTINGS"))
+	var panel := main.top_overlay() as SettingsPanel
+	t.check(panel != null, "SETTINGS opens the settings panel")
+	if panel == null:
+		await _close()
+		return
+	var sliders: Array[Node] = panel.find_children("*", "HSlider", true, false)
+	t.eq(sliders.size(), 3, "three volume sliders: master, music, effects")
+	if sliders.size() == 3:
+		t.check(sliders[0] == panel.master_slider, "the first is the master slider")
+		var music := sliders[1] as HSlider
+		var effects := sliders[2] as HSlider
+		music.value = 25.0
+		near(main.settings.music, 0.25, 0.001, "the music slider sets the music volume")
+		near(db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))), 0.25, 0.01, "and the Music bus plays at that volume")
+		effects.value = 60.0
+		near(main.settings.sfx, 0.6, 0.001, "the effects slider sets the effects volume")
+		near(db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX"))), 0.6, 0.01, "and the SFX bus plays at that volume")
+		t.check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "music at 25% is not muted")
+		music.value = 0.0
+		t.check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "music at 0% is muted")
+		near(main.settings.master, 0.8, 0.001, "the master volume did not move")
+		var cfg := ConfigFile.new()
+		t.eq(cfg.load(_dir() + "/settings.cfg"), OK, "settings written to disk")
+		near(float(cfg.get_value("audio", "music", -1.0)), 0.0, 0.001, "saved music volume")
+		near(float(cfg.get_value("audio", "sfx", -1.0)), 0.6, 0.001, "saved effects volume")
+	await _tap("rsw_menu")
+	var again := Main.new()
+	again.settings.path = _dir() + "/settings.cfg"
+	again.settings.load_file()
+	near(again.settings.sfx, 0.6, 0.001, "the effects volume loads on the next start")
+	near(again.settings.music, 0.0, 0.001, "and so does the music volume")
+	again.free()
+	await _close()
+
+
 func test_save_and_load_through_the_slots() -> void:
 	await _open()
 	main.start_game(31, 2, "Slot Co", T.Trait.PERFECTIONIST, false)
@@ -741,6 +781,89 @@ func test_buttons_on_a_waiting_tab_act_on_the_person_shown() -> void:
 	t.eq(main.sim.staff.salary[1], other_salary, "RAISE on a row whose person has gone raises nobody else")
 	main.paused = true
 	await _close()
+
+
+## Added in wave 3: the team and news tabs keep their rows from week to week and change only what
+## changed. Building them again every time cost 70 to 80 ms plus a 28 ms layout frame for a
+## 28-person team, a hitch once a second at the fast speeds (docs/PERFORMANCE.md).
+func test_team_and_news_tabs_update_in_place() -> void:
+	await _open()
+	main.start_game(404, 1, "Steady Rows Ltd", T.Trait.MENTOR, false)
+	await _frames(2)
+	var g := _game()
+	var sim := main.sim
+	g.open_tab(2)
+	await _frames(1)
+	await _press(_button(g._tab_body, "HIRE"))
+	t.eq(sim.staff.count(), 2, "a hire to have two rows")
+	var founder_title := _label_with(g._tab_body, sim.staff.names[0])
+	var hire_title := _label_with(g._tab_body, sim.staff.names[1])
+	t.check(founder_title != null and hire_title != null, "the team tab shows both people")
+	if founder_title == null or hire_title == null:
+		await _close()
+		return
+	for k in 3:
+		main.step_week()
+		if g.card_open():
+			g.choose_card(0)
+	await _frames(2)
+	t.check(is_instance_valid(founder_title) and founder_title.is_inside_tree(), "three weeks later the founder's row is the same row, not a new one")
+	t.check(is_instance_valid(hire_title) and hire_title.is_inside_tree(), "and so is the new hire's")
+	var rows: Dictionary = g.panels._team_rows
+	t.eq(rows.size(), sim.staff.count(), "one row per person")
+	for i in sim.staff.count():
+		var row: Dictionary = rows.get(sim.staff.uids[i], {})
+		t.check(not row.is_empty() and (row["card"] as Control).get_index() == i, "row %d is %s's, in team order" % [i, sim.staff.names[i]])
+		if not row.is_empty():
+			near(float(row["morale"].get("value")), clampf(sim.staff.morale[i] / 100.0, 0.0, 1.0), 0.0001, "%s's morale bar shows this week's morale" % sim.staff.names[i])
+			near(float(row["burnout"].get("value")), clampf(sim.staff.burnout[i] / 100.0, 0.0, 1.0), 0.0001, "%s's burnout bar shows this week's burnout" % sim.staff.names[i])
+	t.check(_has_label(g._tab_body, "%d OF %d DESKS" % [sim.headcount(), sim.desks()]), "the desk count is this week's")
+	# A job ad brings new candidates: their cards are new, the people's rows stay.
+	var first_candidate := sim.candidates.names[0] if sim.candidates.count() > 0 else ""
+	await _press(_button(g._tab_body, "POST A JOB AD"))
+	var hires: Array[Button] = []
+	_buttons(g._tab_body, "HIRE", hires)
+	t.eq(hires.size(), sim.candidates.count(), "a HIRE button for each new candidate")
+	t.check(sim.candidates.count() == 0 or _has_label(g._tab_body, sim.candidates.names[0]), "the new candidates are shown")
+	t.check(first_candidate.is_empty() or first_candidate == sim.candidates.names[0] or not _has_label(g._tab_body, first_candidate), "the replaced candidates are gone")
+	t.check(is_instance_valid(founder_title) and founder_title.is_inside_tree(), "the founder's row is still the same row")
+	# Letting someone go drops their row and keeps the others.
+	await _press(_button(g._tab_body, "LET GO"))
+	await _press(_button(g._tab_body, "SURE? LET GO"))
+	t.eq(sim.staff.count(), 1, "the hire is let go")
+	await _frames(1)
+	t.check(not is_instance_valid(hire_title) or not hire_title.is_inside_tree(), "the row of the person let go is gone")
+	t.check(is_instance_valid(founder_title) and founder_title.is_inside_tree(), "the founder's row stays")
+	t.eq(rows.size(), 1, "one row left")
+	# News: new headlines come in at the top, older rows stay, and at most 80 are shown.
+	g.open_tab(6)
+	await _frames(1)
+	var newest_text := str(sim.news[sim.news.size() - 1]["text"])
+	var newest := _label_with(g._tab_body, newest_text)
+	t.check(newest != null, "the news tab shows the newest headline")
+	for k in 90:
+		sim.news.append({"week": sim.week, "text": "TEST HEADLINE %d" % k, "kind": "company"})
+	main.step_week()
+	if g.card_open():
+		g.choose_card(0)
+	await _frames(2)
+	var shown := g._tab_body.get_child_count() - g.panels.NEWS_FIRST_ROW
+	t.eq(shown, 80, "the news tab shows the newest 80 headlines")
+	var top := _label_with(g._tab_body.get_child(g.panels.NEWS_FIRST_ROW), str(sim.news[sim.news.size() - 1]["text"]))
+	t.check(top != null, "the newest headline is at the top")
+	t.check(_label_with(g._tab_body, "TEST HEADLINE 89") != null and _label_with(g._tab_body, "TEST HEADLINE 9") == null, "older headlines beyond the 80 are dropped")
+	t.check(newest == null or not is_instance_valid(newest) or not newest.is_inside_tree(), "the headline that fell off the end has no row left")
+	await _close()
+
+
+func _label_with(root: Node, text: String) -> Label:
+	if root is Label and (root as Label).text == text:
+		return root
+	for child in root.get_children():
+		var found := _label_with(child, text)
+		if found != null:
+			return found
+	return null
 
 
 ## The screenshot tour never reads or writes the player's settings, records or saves, and ignores the mouse.

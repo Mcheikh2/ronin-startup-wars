@@ -5,12 +5,14 @@
 ##
 ## Frame time of the live game screen in a real window. A company of the tour seed is played to
 ## week 170 (the tour's late company), then the clock runs at the fastest speed: every frame animates
-## the office, and four times a second a week passes and the screen is rebuilt. Vsync is off so the
-## numbers show the cost of a frame, not the monitor's refresh rate:
-##   godot --path . --resolution 1600x900 -s res://tools/bench.gd -- --frames [--seconds=12]
+## the office, and four times a second a week passes and the screen is updated. Vsync is off so the
+## numbers show the cost of a frame, not the monitor's refresh rate. The team tab is open unless
+## --tab=<1 to 7> names another:
+##   godot --path . --resolution 1600x900 -s res://tools/bench.gd -- --frames [--seconds=12] [--tab=3]
 ##
-## What one rebuild of each tab costs for that same late company, headless (building the controls,
-## then the frame that lays them out):
+## What each tab costs for that same late company, headless: a full build (the controls, then the
+## frame that lays them out), and the weekly update after one more week has been played (the team
+## and news tabs update their rows in place; the other tabs are built again):
 ##   godot --headless --path . -s res://tools/bench.gd -- --tabs
 extends SceneTree
 
@@ -30,7 +32,7 @@ var bench_dir := ""
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--frames"):
-		_frames.call_deferred(_arg(args, "--seconds=", 12))
+		_frames.call_deferred(_arg(args, "--seconds=", 12), clampi(_arg(args, "--tab=", 3), 1, 7) - 1)
 	elif args.has("--tabs"):
 		_tabs.call_deferred()
 	else:
@@ -128,7 +130,7 @@ func _tabs() -> void:
 		var layout := PackedFloat64Array()
 		for k in 5:
 			var t0 := Time.get_ticks_usec()
-			g._rebuild_tab()
+			g._rebuild_tab(true)
 			var t1 := Time.get_ticks_usec()
 			await process_frame
 			var t2 := Time.get_ticks_usec()
@@ -138,17 +140,42 @@ func _tabs() -> void:
 		var b := _stats(build)
 		var l := _stats(layout)
 		print("[bench] tab %d %-8s build median %.1f ms (max %.1f), next frame median %.1f ms (max %.1f)" % [tab + 1, g.TAB_NAMES[tab], b["p50"], b["max"], l["p50"], l["max"]])
+	# The weekly update: one more week is played (by the bot, on the company itself), then the tab
+	# is brought up to date the way the running clock does it.
+	var bot: AutoPlayer = made[2]
+	print("[bench] weekly update, from week %d" % sim.week)
+	for tab in 7:
+		g.open_tab(tab)
+		await process_frame
+		await process_frame
+		var update := PackedFloat64Array()
+		var after := PackedFloat64Array()
+		for k in 5:
+			bot.step(sim)
+			var t0 := Time.get_ticks_usec()
+			g._rebuild_tab()
+			var t1 := Time.get_ticks_usec()
+			await process_frame
+			var t2 := Time.get_ticks_usec()
+			update.append(float(t1 - t0) / 1000.0)
+			after.append(float(t2 - t1) / 1000.0)
+			await process_frame
+		var u := _stats(update)
+		var a := _stats(after)
+		print("[bench] tab %d %-8s update median %.1f ms (max %.1f), next frame median %.1f ms (max %.1f)" % [tab + 1, g.TAB_NAMES[tab], u["p50"], u["max"], a["p50"], a["max"]])
+	print("[bench] at the end: week %d, %d people, %d headlines" % [sim.week, sim.staff.count(), sim.news.size()])
 	await _finish(main)
 
 
-func _frames(seconds: int) -> void:
+func _frames(seconds: int, tab: int) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var made := _late_game()
 	var main: Main = made[0]
 	var sim: CompanySim = made[1]
 	var bot: AutoPlayer = made[2]
-	main.game().open_tab(2)
+	main.game().open_tab(tab)
+	print("[bench] tab %d open" % (tab + 1))
 	for i in 30:
 		await process_frame
 	main.set_speed(3)

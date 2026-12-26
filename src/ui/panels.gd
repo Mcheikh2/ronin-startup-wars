@@ -20,6 +20,33 @@ var _armed_until := 0
 
 static var _portraits := {}
 
+## Tabs that are built once and then updated in place (update_in_place()). Rebuilding every control
+## of a 28-person team tab, or of 80 headlines, took tens of milliseconds plus a long layout frame;
+## at the fast clock speeds that was a visible hitch once a second (docs/PERFORMANCE.md).
+const TEAM_TAB := 2
+const NEWS_TAB := 6
+## Headlines the news tab shows, newest first.
+const NEWS_SHOWN := 80
+## The news rows start after the heading and its rule.
+const NEWS_FIRST_ROW := 2
+
+var _live_tab := -1
+var _live_box: VBoxContainer
+var _live_anchor: Control  # the view's first control: gone once the box is cleared for another tab
+# Team tab
+var _team_note: Label
+var _team_figures: Array[Label] = []
+var _team_rows_box: VBoxContainer
+var _team_rows := {}  # uid -> {"card", "founder", "status", "skill", "morale", "burnout", "pay", "wants", "rest", "fire"}
+var _cand_grid: GridContainer
+var _cand_keys := PackedStringArray()
+var _cand_hires: Array[Button] = []
+var _cand_empty: Label
+# News tab
+var _news_note: Label
+var _news_rows: Array[Control] = []  # newest first
+var _news_last := -1  # index in sim.news of the newest row shown
+
 
 # --- Shared pieces -----------------------------------------------------------------------------------
 
@@ -97,6 +124,77 @@ func _chips(box: Control, caption: String, labels: Array, selected: int, on_pick
 
 func _line(box: Control, text: String, color: Color = P.INK_SOFT, font_size: int = 14) -> void:
 	box.add_child(UI.para(text, font_size, color))
+
+
+## Brings the team or news tab up to date without rebuilding it, when `box` holds that tab's view.
+## Returns false when it does not (another tab, or nothing built yet): the caller builds the tab.
+func update_in_place(box: VBoxContainer, tab: int) -> bool:
+	if tab != _live_tab or box != _live_box or not is_instance_valid(_live_anchor) or _live_anchor.get_parent() != box:
+		return false
+	if tab == TEAM_TAB:
+		_team_update()
+	elif tab == NEWS_TAB:
+		_news_update()
+	else:
+		return false
+	return true
+
+
+## Drops the references of a view whose box is about to be cleared.
+func forget_live() -> void:
+	_live_tab = -1
+	_live_box = null
+	_live_anchor = null
+	_team_rows.clear()
+	_team_figures.clear()
+	_cand_hires.clear()
+	_cand_keys = PackedStringArray()
+	_news_rows.clear()
+	_news_last = -1
+
+
+func _go_live(box: VBoxContainer, tab: int) -> void:
+	_live_tab = tab
+	_live_box = box
+	_live_anchor = box.get_child(0) as Control
+
+
+## A section heading like _section(), whose note can change: returns the note's label.
+func _live_section(box: VBoxContainer, title: String) -> Label:
+	var h := UI.hbox(10)
+	h.add_child(UI.label(title, Fonts.head(), 22, P.INK))
+	var n := UI.caps("", 11, P.INK_SOFT)
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(n)
+	box.add_child(h)
+	box.add_child(UI.block(P.INK, 0, 2))
+	return n
+
+
+# Setters that touch a control only when its value really changes, so an update in place lays out
+# only what moved.
+static func _set_text(l: Label, text: String) -> void:
+	if l.text != text:
+		l.text = text
+
+
+## Small capitals that disappear when there is nothing to say.
+static func _set_caps(l: Label, text: String) -> void:
+	_set_text(l, text.to_upper())
+	l.visible = not text.is_empty()
+
+
+static func _set_color(l: Label, color: Color) -> void:
+	if l.get_theme_color("font_color") != color:
+		l.add_theme_color_override("font_color", color)
+
+
+static func _set_meter(m: Control, value01: float) -> void:
+	var meter := m as UI.Meter
+	var v := clampf(value01, 0.0, 1.0)
+	if meter.value != v:
+		meter.value = v
+		meter.queue_redraw()
 
 
 static func portrait(looks: int, role: int, trait_id: int, founder: bool) -> ImageTexture:
@@ -242,32 +340,90 @@ func product(box: VBoxContainer) -> void:
 
 # --- 3 Team ------------------------------------------------------------------------------------------
 
+## Builds the team tab once; _team_update() then keeps it current (one row per person, by uid).
 func team(box: VBoxContainer) -> void:
-	var payroll := sim.salaries_week()
-	var morale := sim.staff.average(sim.staff.morale)
-	var burn := sim.staff.average(sim.staff.burnout)
-	_section(box, "THE TEAM", "%d OF %d DESKS" % [sim.headcount(), sim.desks()])
-	_figures(box, [["PAYROLL / WEEK", Fmt.money(payroll)], ["MORALE", "%d" % int(morale), P.ORANGE_DARK if morale < 45.0 else P.INK], ["BURNOUT", "%d" % int(burn), P.ORANGE_DARK if burn > 60.0 else P.INK], ["LEFT SO FAR", str(sim.departures)]])
-	for i in sim.staff.count():
-		box.add_child(_person_row(i))
+	_team_note = _live_section(box, "THE TEAM")
+	var figures := UI.grid(4, 18, 4)
+	_team_figures.clear()
+	for caption: String in ["PAYROLL / WEEK", "MORALE", "BURNOUT", "LEFT SO FAR"]:
+		var f := UI.figure(caption, "", 22)
+		figures.add_child(f)
+		_team_figures.append(f.get_child(1) as Label)
+	box.add_child(figures)
+	_team_rows_box = UI.vbox(14)
+	box.add_child(_team_rows_box)
+	_team_rows.clear()
 
 	_section(box, "CANDIDATES", "NEW FACES EVERY %d WEEKS" % T.CANDIDATE_REFRESH_WEEKS)
-	var g := UI.grid(2, 8, 8)
-	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for c in sim.candidates.count():
-		g.add_child(_candidate_card(c))
-	box.add_child(g)
-	if sim.candidates.count() == 0:
-		_line(box, "Nobody is waiting. Post a job ad, or wait for the next batch.")
+	_cand_grid = UI.grid(2, 8, 8)
+	_cand_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(_cand_grid)
+	_cand_keys = PackedStringArray()
+	_cand_hires.clear()
+	_cand_empty = UI.para("Nobody is waiting. Post a job ad, or wait for the next batch.", 14, P.INK_SOFT)
+	box.add_child(_cand_empty)
 	var ad := UI.game_button("POST A JOB AD  (%s)" % Fmt.money(T.JOB_AD_COST), func() -> void: screen.act(sim.post_job_ad), "ChipButton")
 	ad.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(ad)
+	_go_live(box, TEAM_TAB)
+	_team_update()
 
 
-func _person_row(i: int) -> Control:
+## Puts the company's current team into the tab: figures, a row per person in team order (rows of
+## people who left are dropped, new people get a row), and the candidates.
+func _team_update() -> void:
+	var s := sim.staff
+	_set_text(_team_note, "%d OF %d DESKS" % [sim.headcount(), sim.desks()])
+	var morale := s.average(s.morale)
+	var burn := s.average(s.burnout)
+	_set_text(_team_figures[0], Fmt.money(sim.salaries_week()))
+	_set_text(_team_figures[1], "%d" % int(morale))
+	_set_color(_team_figures[1], P.ORANGE_DARK if morale < 45.0 else P.INK)
+	_set_text(_team_figures[2], "%d" % int(burn))
+	_set_color(_team_figures[2], P.ORANGE_DARK if burn > 60.0 else P.INK)
+	_set_text(_team_figures[3], str(sim.departures))
+	var here := {}
+	for i in s.count():
+		var uid := s.uids[i]
+		here[uid] = true
+		var row: Dictionary = _team_rows.get(uid, {})
+		if row.is_empty():
+			row = _person_row(i)
+			_team_rows[uid] = row
+			_team_rows_box.add_child(row["card"])
+		var card: Control = row["card"]
+		if card.get_index() != i:
+			_team_rows_box.move_child(card, i)
+		_person_row_update(row, i)
+	for uid: int in _team_rows.keys():
+		if not here.has(uid):
+			var gone: Control = _team_rows[uid]["card"]
+			_team_rows_box.remove_child(gone)
+			gone.queue_free()
+			_team_rows.erase(uid)
+	# New candidate cards only when the list changed (every few weeks, after a hire or a job ad).
+	var c := sim.candidates
+	var keys := PackedStringArray()
+	for k in c.count():
+		keys.append("%s|%d" % [c.names[k], c.looks[k]])
+	if keys != _cand_keys:
+		UI.clear(_cand_grid)
+		_cand_hires.clear()
+		for k in c.count():
+			_cand_grid.add_child(_candidate_card(k))
+		_cand_keys = keys
+	for k in _cand_hires.size():
+		_hire_state(_cand_hires[k], k)
+	_cand_empty.visible = c.count() == 0
+
+
+## One person's row. What can change is kept in the returned dictionary for _person_row_update().
+func _person_row(i: int) -> Dictionary:
 	var s := sim.staff
 	var founder := s.is_founder(i)
+	var row := {"founder": founder}
 	var card := UI.panel("SoftPanel")
+	row["card"] = card
 	var h := UI.hbox(10)
 	card.add_child(h)
 	h.add_child(_portrait_rect(s.looks[i], s.roles[i], s.traits[i], founder, 52))
@@ -286,6 +442,57 @@ func _person_row(i: int) -> Control:
 	trait_tag.mouse_filter = Control.MOUSE_FILTER_STOP
 	tags.add_child(trait_tag)
 	info.add_child(tags)
+	var status := UI.caps("", 10, P.ORANGE_DARK)
+	status.visible = false
+	info.add_child(status)
+	row["status"] = status
+	h.add_child(info)
+	var bars := UI.vbox(3)
+	bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for part: Array in [["skill", "SKILL", P.INK], ["morale", "MORALE", P.GREEN], ["burnout", "BURNOUT", P.ORANGE]]:
+		var m := _mini_meter(part[1], 0.0, part[2])
+		bars.add_child(m)
+		row[part[0]] = m.get_child(1)
+	h.add_child(bars)
+	var right := UI.vbox(4)
+	right.custom_minimum_size.x = 136
+	if founder:
+		right.add_child(UI.caps("PAID IN EQUITY", 10, P.INK_SOFT))
+		var stake := UI.num("", 16)
+		right.add_child(stake)
+		row["pay"] = stake
+	else:
+		var pay := UI.num("", 15)
+		right.add_child(pay)
+		row["pay"] = pay
+		var wants := UI.caps("", 10, P.ORANGE_DARK)
+		wants.visible = false
+		right.add_child(wants)
+		row["wants"] = wants
+		var buttons := UI.hbox(4)
+		# At the fast clock speeds this tab can be up to a second old, and people may have left
+		# since: the buttons find their person by uid when pressed, never by the row's old index.
+		var uid := s.uids[i]
+		var raise := UI.game_button("RAISE", func() -> void: screen.act(func() -> String: return sim.give_raise(sim.staff.index_of(uid))), "ChipButton")
+		raise.tooltip_text = "Pay +10% or what they expect, whichever is more"
+		buttons.add_child(raise)
+		var off := UI.game_button("REST", func() -> void: screen.act(func() -> String: return sim.give_time_off(sim.staff.index_of(uid))), "ChipButton")
+		off.tooltip_text = "A week off: -15 burnout, no output this week"
+		buttons.add_child(off)
+		row["rest"] = off
+		right.add_child(buttons)
+		var fire := UI.game_button("LET GO", _on_fire.bind(uid), "ChipButton")
+		fire.tooltip_text = "Severance: %d weeks of salary. The team takes it badly." % int(T.SEVERANCE_WEEKS)
+		right.add_child(fire)
+		row["fire"] = fire
+	h.add_child(right)
+	return row
+
+
+## Shows person i (whose row this is) as they are this week.
+func _person_row_update(row: Dictionary, i: int) -> void:
+	var s := sim.staff
+	var founder: bool = row["founder"]
 	var status := ""
 	if s.leave[i] > 0:
 		status = "On leave, %d wk" % s.leave[i]
@@ -293,43 +500,22 @@ func _person_row(i: int) -> Control:
 		status = "Supervising an AI agent"
 	elif not founder and s.tenure[i] < int(T.RAMP_WEEKS):
 		status = "Still ramping up"
-	if not status.is_empty():
-		info.add_child(UI.caps(status, 10, P.ORANGE_DARK))
-	h.add_child(info)
-	var bars := UI.vbox(3)
-	bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bars.add_child(_mini_meter("SKILL", s.skill[i], P.INK))
-	bars.add_child(_mini_meter("MORALE", s.morale[i] / 100.0, P.GREEN))
-	bars.add_child(_mini_meter("BURNOUT", s.burnout[i] / 100.0, P.ORANGE))
-	h.add_child(bars)
-	var right := UI.vbox(4)
-	right.custom_minimum_size.x = 136
+	_set_caps(row["status"], status)
+	_set_meter(row["skill"], s.skill[i])
+	_set_meter(row["morale"], s.morale[i] / 100.0)
+	_set_meter(row["burnout"], s.burnout[i] / 100.0)
 	if founder:
-		right.add_child(UI.caps("PAID IN EQUITY", 10, P.INK_SOFT))
-		right.add_child(UI.num(Fmt.pct(sim.ownership, 1), 16))
-	else:
-		right.add_child(UI.num("%s / yr" % Fmt.money(s.salary[i]), 15))
-		var gap := s.expect[i] - s.salary[i]
-		if gap > 500.0:
-			right.add_child(UI.caps("WANTS %s" % Fmt.money(s.expect[i]), 10, P.ORANGE_DARK))
-		var row := UI.hbox(4)
-		# At the fast clock speeds this tab can be up to a second old, and people may have left
-		# since: the buttons find their person by uid when pressed, never by the row's old index.
-		var uid := s.uids[i]
-		var raise := UI.game_button("RAISE", func() -> void: screen.act(func() -> String: return sim.give_raise(sim.staff.index_of(uid))), "ChipButton")
-		raise.tooltip_text = "Pay +10% or what they expect, whichever is more"
-		row.add_child(raise)
-		var off := UI.game_button("REST", func() -> void: screen.act(func() -> String: return sim.give_time_off(sim.staff.index_of(uid))), "ChipButton")
-		off.tooltip_text = "A week off: -15 burnout, no output this week"
-		off.disabled = s.leave[i] > 0
-		row.add_child(off)
-		right.add_child(row)
-		var armed := _armed_fire == s.uids[i] and Time.get_ticks_msec() < _armed_until
-		var fire := UI.game_button("SURE? LET GO" if armed else "LET GO", _on_fire.bind(s.uids[i]), "ChipButton")
-		fire.tooltip_text = "Severance: %d weeks of salary. The team takes it badly." % int(T.SEVERANCE_WEEKS)
-		right.add_child(fire)
-	h.add_child(right)
-	return card
+		_set_text(row["pay"], Fmt.pct(sim.ownership, 1))
+		return
+	_set_text(row["pay"], "%s / yr" % Fmt.money(s.salary[i]))
+	var gap := s.expect[i] - s.salary[i]
+	_set_caps(row["wants"], ("WANTS %s" % Fmt.money(s.expect[i])) if gap > 500.0 else "")
+	(row["rest"] as Button).disabled = s.leave[i] > 0
+	var armed := _armed_fire == s.uids[i] and Time.get_ticks_msec() < _armed_until
+	var fire := row["fire"] as Button
+	var fire_text := "SURE? LET GO" if armed else "LET GO"
+	if fire.text != fire_text:
+		fire.text = fire_text
 
 
 func _on_fire(uid: int) -> void:
@@ -364,6 +550,7 @@ func _mini_meter(caption: String, value01: float, color: Color) -> Control:
 	return h
 
 
+## A candidate's card; its HIRE button is listed in _cand_hires, in candidate order.
 func _candidate_card(c: int) -> Control:
 	var s := sim.candidates
 	var card := UI.panel("Card")
@@ -384,7 +571,6 @@ func _candidate_card(c: int) -> Control:
 	v.add_child(top)
 	v.add_child(UI.para(str(T.TRAIT_BLURBS[s.traits[c]]), 13, P.INK_SOFT))
 	v.add_child(_mini_meter("SKILL", s.skill[c], P.INK))
-	var fee := s.salary[c] / 52.0 * T.HIRE_FEE_WEEKS
 	var row := UI.hbox(8)
 	row.add_child(UI.num("%s / yr" % Fmt.money(s.salary[c]), 15))
 	row.add_child(UI.spacer())
@@ -394,6 +580,16 @@ func _candidate_card(c: int) -> Control:
 	var who_name := s.names[c]
 	var who_looks := s.looks[c]
 	var hire := UI.game_button("HIRE", func() -> void: screen.act(func() -> String: return _hire_shown(who_name, who_looks), "hire"), "GreenButton")
+	_hire_state(hire, c)
+	_cand_hires.append(hire)
+	row.add_child(hire)
+	v.add_child(row)
+	return card
+
+
+## Whether candidate c can be hired now (a free desk, cash for the fee), shown on their HIRE button.
+func _hire_state(hire: Button, c: int) -> void:
+	var fee := sim.candidates.salary[c] / 52.0 * T.HIRE_FEE_WEEKS
 	var why := ""
 	if sim.headcount() >= sim.desks():
 		why = "No free desk: move to a bigger office first"
@@ -401,9 +597,6 @@ func _candidate_card(c: int) -> Control:
 		why = "Not enough cash for the hiring fee"
 	hire.disabled = not why.is_empty()
 	hire.tooltip_text = why if not why.is_empty() else "Hiring fee %s, then salary weekly" % Fmt.money(fee)
-	row.add_child(hire)
-	v.add_child(row)
-	return card
 
 
 # --- 4 Market ----------------------------------------------------------------------------------------
@@ -609,22 +802,44 @@ func ops(box: VBoxContainer) -> void:
 # --- 7 News ------------------------------------------------------------------------------------------
 
 func news(box: VBoxContainer) -> void:
-	_section(box, "THE STANDUP ARCHIVE", "%d HEADLINES, %d DECISIONS" % [sim.news.size(), sim.decisions.size()])
-	var shown := 0
-	for i in range(sim.news.size() - 1, -1, -1):
-		var item: Dictionary = sim.news[i]
-		var h := UI.hbox(10)
-		var d := UI.caps(Fmt.date(int(item["week"])), 11, P.INK_SOFT)
-		d.custom_minimum_size.x = 64
-		h.add_child(d)
-		var kind := str(item["kind"])
-		var t := UI.tag(str(P.KIND_LABELS.get(kind, kind.to_upper())), P.KIND_COLORS.get(kind, P.INK), P.BONE if P.KIND_COLORS.get(kind, P.INK) != P.ORANGE else P.INK, 10)
-		t.custom_minimum_size.x = 96
-		h.add_child(t)
-		var l := UI.para(str(item["text"]), 14, P.INK, Fonts.body_medium())
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-		box.add_child(h)
-		shown += 1
-		if shown >= 80:
-			break
+	_news_note = _live_section(box, "THE STANDUP ARCHIVE")
+	_news_rows.clear()
+	_news_last = -1
+	_go_live(box, NEWS_TAB)
+	_news_update()
+
+
+## Adds the headlines that came in since the last update at the top and drops the oldest rows, so
+## the tab always shows the newest NEWS_SHOWN. Headlines never change once written.
+func _news_update() -> void:
+	_set_text(_news_note, "%d HEADLINES, %d DECISIONS" % [sim.news.size(), sim.decisions.size()])
+	var n := sim.news.size()
+	var oldest := maxi(0, n - NEWS_SHOWN)
+	var at := 0
+	for i in range(n - 1, maxi(_news_last, oldest - 1), -1):
+		var row := _news_row(i)
+		_live_box.add_child(row)
+		_live_box.move_child(row, NEWS_FIRST_ROW + at)
+		_news_rows.insert(at, row)
+		at += 1
+	_news_last = n - 1
+	while _news_rows.size() > n - oldest:
+		var gone: Control = _news_rows.pop_back()
+		_live_box.remove_child(gone)
+		gone.queue_free()
+
+
+func _news_row(i: int) -> Control:
+	var item: Dictionary = sim.news[i]
+	var h := UI.hbox(10)
+	var d := UI.caps(Fmt.date(int(item["week"])), 11, P.INK_SOFT)
+	d.custom_minimum_size.x = 64
+	h.add_child(d)
+	var kind := str(item["kind"])
+	var t := UI.tag(str(P.KIND_LABELS.get(kind, kind.to_upper())), P.KIND_COLORS.get(kind, P.INK), P.BONE if P.KIND_COLORS.get(kind, P.INK) != P.ORANGE else P.INK, 10)
+	t.custom_minimum_size.x = 96
+	h.add_child(t)
+	var l := UI.para(str(item["text"]), 14, P.INK, Fonts.body_medium())
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return h
